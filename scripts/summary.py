@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Prints the results of the builds (result.json files under a folder) as a table."""
+import json
+import pathlib
+import sys
+
+
+def minutes(seconds):
+    return f"{seconds // 60} min {seconds % 60:02d} s"
+
+
+rows = [json.loads(p.read_text()) for p in sorted(pathlib.Path(sys.argv[1]).rglob("result.json"))]
+print("| Package | Version | Result | Setup | Build needs | Build | Jobs | .deb files | Size |")
+print("|---|---|---|---|---|---|---|---|---|")
+for r in rows:
+    result = "built" if r["state"] == "built" else f"failed ({r['step']})"
+    print(
+        f"| {r['package']} | {r['version'] or '-'} | {result} | {minutes(r['setup_s'])} | {minutes(r['deps_s'])} "
+        f"| {minutes(r['build_s'])} | {r['jobs']} | {r['debs']} | {r['bytes'] / 1e6:.1f} MB |"
+    )
+if not rows:
+    print("\nNo results: every build stopped before it could record one.")

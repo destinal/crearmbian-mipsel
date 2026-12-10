@@ -1,0 +1,50 @@
+name: timing test
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.package }} (${{ matrix.suite }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: nginx, suite: trixie}
+          - {package: python3.13, suite: trixie}
+          - {package: numpy, suite: bookworm}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get -q update
+          sudo apt-get -q -y install mmdebstrap qemu-user-static binfmt-support debian-archive-keyring
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          qemu-mipsel-static --version | head -n 1
+      - name: Build
+        run: sudo scripts/build-package.sh "${{ matrix.package }}" "${{ matrix.suite }}" out
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.package }}
+          path: out
+          retention-days: 14
+
+  summary:
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: results
+      - run: python3 scripts/summary.py results | tee -a "$GITHUB_STEP_SUMMARY"

@@ -179,10 +179,12 @@ in_root bash -c "cd /build && apt-get -q -y --no-install-recommends ${arch_only[
 t_deps=$((t_deps + SECONDS - started))
 
 echo "== building $package $version with $JOBS jobs ($build_opt, profiles: $profiles)"
+in_root bash -c 'echo "dpkg $(dpkg-query -W -f="\${Version}" dpkg-dev), abi: $(dpkg-buildflags --query-features abi 2>/dev/null |
+    sed -n "s/^Feature: //p;s/^Enabled: //p" | paste -sd " " -), CPPFLAGS: $(dpkg-buildflags --get CPPFLAGS)"' | tee -a "$out/build.log"
 step=build started=$SECONDS
 set +e
 in_root offline su builder -s /bin/bash -c \
-    "cd /build/src && dpkg-buildpackage $build_opt -us -uc -rfakeroot" > "$out/build.log" 2>&1
+    "cd /build/src && dpkg-buildpackage $build_opt -us -uc -rfakeroot" >> "$out/build.log" 2>&1
 rc=$?
 set -e
 t_build=$((SECONDS - started))

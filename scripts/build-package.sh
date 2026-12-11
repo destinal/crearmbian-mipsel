@@ -131,7 +131,7 @@ for v in $(in_root apt-cache showsrc --only-source "$package" | sed -n 's/^Versi
     if [ -z "$version" ] || dpkg --compare-versions "$v" gt "$version"; then version=$v; fi
 done
 [ -n "$version" ] || { echo "no source package $package in $suite" >&2; exit 1; }
-as_builder "cd /build && apt-get -q source --download-only '$package=$version' && dpkg-source -x *.dsc src >/dev/null"
+as_builder "cd /build && apt-get -q source --only-source --download-only '$package=$version' && dpkg-source -x *.dsc src >/dev/null"
 find "$root/build" -maxdepth 1 -type f ! -name ".*" -exec cp -t "$out/source" {} +
 for p in "$pkgdir"/*.patch; do
     [ -e "$p" ] || continue

@@ -1,0 +1,30 @@
+# Pass 1, stage A again: stage A's sources that failed the first time, now
+# with their fixes (see packages/trixie/) and with stage A's own packages
+# available (curl needs OpenSSL >= 3.3, iptables libnftnl >= 1.2.6; libxcb
+# and libidn2 need trixie's xcb-proto and gnulib, copied by p1-a-extra).
+# Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl
+publish: no
+---
+bash
+curl
+e2fsprogs
+elfutils
+fuse3
+iproute2
+iptables
+libidn2
+libjpeg-turbo
+libxcb
+pcsc-lite
+rsyslog
+sed
+systemd big
+tiff
+util-linux
+wpa

@@ -1,0 +1,74 @@
+name: check the archive
+# Sets up a Debian bookworm mipsel system (under QEMU), adds a published
+# channel the way a printer would, with the key from keys/, and upgrades from
+# it: apt must verify the signed index and install our packages.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel (the index release's tag)"
+        default: bookworm-security
+      install:
+        description: "Packages to install as well (space-separated)"
+        default: "openssl perl python3.11 nginx rsync"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      CHANNEL: ${{ inputs.channel }}
+      INSTALL: ${{ inputs.install }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*.list
+          find /etc/apt/sources.list.d -name '*.sources' ! -name 'ubuntu.sources' -exec sudo rm -f {} +
+          sudo apt-get -q update || { sleep 30; sudo apt-get -q update; }
+          sudo apt-get -q -y install mmdebstrap qemu-user-static binfmt-support debian-archive-keyring
+      - name: The index on its own
+        run: |
+          [[ $CHANNEL =~ ^[a-z0-9-]+$ ]] || exit 1
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$CHANNEL"
+          mkdir idx && cd idx
+          for f in InRelease Release Release.gpg Packages; do curl -sSfL -o $f "$base/$f"; done
+          gpg --dearmor < ../keys/crearmbian-archive.asc > keyring.gpg
+          gpgv --keyring ./keyring.gpg InRelease
+          gpgv --keyring ./keyring.gpg Release.gpg Release
+          grep -E '^(Origin|Label|Suite|Date|Architectures):' Release
+          echo "$(grep -c '^Package:' Packages) packages in the index"
+      - name: A bookworm mipsel system that uses it
+        run: |
+          sudo mmdebstrap --quiet --arch=mipsel --variant=minbase --include=ca-certificates \
+            bookworm root http://deb.debian.org/debian
+          sudo mkdir -p root/usr/share/keyrings
+          sudo cp idx/keyring.gpg root/usr/share/keyrings/crearmbian-archive.gpg
+          echo "deb [signed-by=/usr/share/keyrings/crearmbian-archive.gpg] https://github.com/$GITHUB_REPOSITORY/releases/download/ $CHANNEL/" |
+            sudo tee root/etc/apt/sources.list.d/crearmbian.list
+          sudo cp /etc/resolv.conf root/etc/resolv.conf
+          sudo mount -t proc proc root/proc
+          run() { sudo chroot root env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive "$@"; }
+          run apt-get -q update 2>&1 | tee update.log
+          ! grep -E '^(W|E):' update.log
+          run apt-cache policy libc6 libssl3 | head -20
+          run apt-get -q -y upgrade
+          # shellcheck disable=SC2086
+          run apt-get -q -y install $INSTALL
+          echo "== installed packages whose version is the one in our index:"
+          run dpkg-query -W -f '${Package} ${Version}\n' > all-installed.txt
+          python3 -I -c 'import re, sys
+          ours = {}
+          for s in open(sys.argv[1]).read().split("\n\n"):
+              m = re.search(r"^Package: (\S+)\n(?:.*\n)*?Version: (\S+)", s, re.M)
+              if m: ours[m.group(1)] = m.group(2)
+          hits = [l.split() for l in open(sys.argv[2]) if l.split() and ours.get(l.split()[0]) == l.split()[1]]
+          print("\n".join(" ".join(h) for h in hits)); sys.exit(0 if hits else 1)' idx/Packages all-installed.txt | tee installed.txt
+          run openssl version
+          run perl -e 'print "perl ok\n"'
+          run python3.11 -c 'import ssl, sqlite3, lzma, zlib; print("python ok", ssl.OPENSSL_VERSION)'
+          { echo "### $CHANNEL"; echo '```'; cat installed.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

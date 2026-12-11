@@ -5,13 +5,19 @@ name: stage 0 checks
 #  - apt 3.0 verifies with gpgv when sqv isn't installed, and rejects a bad
 #    signature that way too;
 #  - what the trimmed gcc-14 and glibc would build, and what they need.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Only probe this package (empty: run every check)"
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   flat-repo:
+    if: inputs.probe == ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -81,6 +87,7 @@ jobs:
           for t in "$PKG_TAG" "$IDX_TAG"; do gh release delete "$t" --yes --cleanup-tag || true; done
 
   apt-gpgv:
+    if: inputs.probe == ''
     runs-on: ubuntu-24.04
     steps:
       - name: apt 3.0 without sqv
@@ -119,7 +126,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [gcc-14, glibc, apt]
+        package: ${{ fromJSON(inputs.probe == '' && '["gcc-14", "glibc", "apt"]' || format('["{0}"]', inputs.probe)) }}
     steps:
       - uses: actions/checkout@v7
         with:

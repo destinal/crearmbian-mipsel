@@ -126,7 +126,10 @@ jobs:
           persist-credentials: false
       - name: Tools
         run: |
-          sudo apt-get -q update
+          # only Ubuntu's own archive: the runner's extra sources sometimes fail
+          sudo rm -f /etc/apt/sources.list.d/*.list
+          find /etc/apt/sources.list.d -name '*.sources' ! -name 'ubuntu.sources' -exec sudo rm -f {} +
+          sudo apt-get -q update || { sleep 30; sudo apt-get -q update; }
           sudo apt-get -q -y install mmdebstrap qemu-user-static binfmt-support debian-archive-keyring
       - name: Probe
         run: sudo PROBE=yes scripts/build-package.sh "${{ matrix.package }}" trixie out 2>&1 | tee probe.log

@@ -164,7 +164,7 @@ target=()
 [ "$BACKPORTS" = yes ] && target=(-t "$BASE-backports")
 if [ "$PROBE" = yes ]; then
     echo "== probe: the packages it would build"
-    sed -n 's/^Package: //p' "$root/build/src/debian/control" | tr '\n' ' '; echo
+    awk '/^Package:/ {p = $2} /^Architecture:/ {printf "%s (%s) ", p, $2}' "$root/build/src/debian/control"; echo
     echo "== probe: its build dependencies, as dpkg sees them now"
     in_root bash -c "cd /build/src && dpkg-checkbuilddeps ${arch_only[*]:+-B} -P '$profiles_csv'" || true
     echo "== probe: can apt install them?"

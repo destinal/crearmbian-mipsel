@@ -1,0 +1,39 @@
+name: publish an index
+# Re-indexes a channel from its per-source releases, signs it and publishes
+# it (the channel's release and a dated snapshot). For when the packages are
+# already out: a failed signing, a re-sign, or a release fixed by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel (for example bookworm-security)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHANNEL: ${{ inputs.channel }}
+      SIGNING_SUBKEY: CD509B78977E9AE26CCC1C4E71BC911B86FC6920
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Index
+        run: |
+          [[ $CHANNEL =~ ^[a-z0-9-]+$ ]] || exit 1
+          scripts/gather-index.sh idx "$CHANNEL"
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
+        run: scripts/sign-index.sh idx
+      - name: Publish the index
+        run: scripts/publish-index.sh idx "$CHANNEL"

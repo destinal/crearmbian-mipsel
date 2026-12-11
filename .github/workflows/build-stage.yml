@@ -185,30 +185,11 @@ jobs:
       - name: One release per source package
         run: scripts/publish-sources.sh results "$CHANNEL"
       - name: Index
-        run: |
-          # every release of this channel's sources, old and new
-          mkdir -p parts idx
-          gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep "^$CHANNEL-src-" | while read -r t; do
-            gh release download "$t" --pattern Packages.part --output "parts/$t.part"
-          done
-          ls parts | wc -l
-          python3 -I scripts/aptindex.py index idx "$CHANNEL" parts/*.part
+        run: scripts/gather-index.sh idx "$CHANNEL"
       - name: Sign
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-        run: |
-          set +x
-          export GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/gnupg.XXXXXX")
-          trap 'gpgconf --kill all 2>/dev/null; rm -rf "$GNUPGHOME"' EXIT
-          printf '%s\n' "$SIGNING_KEY" | gpg --batch --quiet --import 2>/dev/null
-          unset SIGNING_KEY
-          sign=(gpg --batch --quiet --pinentry-mode error --local-user "$SIGNING_SUBKEY!" --digest-algo SHA512)
-          "${sign[@]}" --clearsign --output idx/InRelease idx/Release
-          "${sign[@]}" --armor --detach-sign --output idx/Release.gpg idx/Release
-      - name: Check the signatures with the published key
-        run: |
-          gpg --dearmor < keys/crearmbian-archive.asc > "$RUNNER_TEMP/keyring.gpg"
-          gpgv --keyring "$RUNNER_TEMP/keyring.gpg" idx/InRelease
-          gpgv --keyring "$RUNNER_TEMP/keyring.gpg" idx/Release.gpg idx/Release
+          SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
+        run: scripts/sign-index.sh idx
       - name: Publish the index
         run: scripts/publish-index.sh idx "$CHANNEL"

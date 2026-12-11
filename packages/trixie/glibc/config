@@ -1,0 +1,3 @@
+# glibc: only the o32 library that the images use; no n32 or n64 multilib.
+# The source is Debian's, unchanged.
+EXTRA_PROFILES="nobiarch"

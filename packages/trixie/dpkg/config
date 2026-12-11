@@ -1,0 +1,5 @@
+# dpkg: keep mipsel on 32-bit time_t (like i386), so trixie's packages stay
+# compatible with bookworm's and debhelper gives each t64 library the old name.
+SUFFIX=+crearmbian1
+INDEP=yes
+CHANGES="Keep mipsel on 32-bit time_t, as on i386: no abi=time64 by default, and gcc no longer counted as adding time64 flags on mipsel."

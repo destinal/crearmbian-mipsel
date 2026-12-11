@@ -1,0 +1,12 @@
+--- a/debian/rules.defs
++++ b/debian/rules.defs
+@@ -522,7 +522,8 @@
+   endif
+ endif
+ 
+-timet64_archs = armel armhf hppa m68k mips mipsel powerpc sh4
++# crearmbian: mipsel stays on 32-bit time_t, like i386
++timet64_archs = armel armhf hppa m68k mips powerpc sh4
+ no_timet64_distreleases = jessy stretch buster bullseye bookworm \
+ 	precise trusty xenial bionic focal jammy kinetic lunar mantic
+ 

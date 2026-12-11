@@ -1,0 +1,136 @@
+name: stage 0 checks
+# Three checks before the real builds:
+#  - apt reads a flat repository whose files are GitHub release assets
+#    (through GitHub's download redirect), on trixie and on bookworm;
+#  - apt 3.0 verifies with gpgv when sqv isn't installed, and rejects a bad
+#    signature that way too;
+#  - what the trimmed gcc-14 and glibc would build, and what they need.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  flat-repo:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PKG_TAG: test-flat-pkg
+      IDX_TAG: test-flat-index
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Two tiny packages
+        run: |
+          for p in a b; do
+            d=pkg-$p; mkdir -p $d/DEBIAN $d/usr/share/doc/crearmbian-flat-test-$p
+            printf 'Package: crearmbian-flat-test-%s\nVersion: 1.0+test~1\nArchitecture: all\nMaintainer: crearmbian <509630+destinal@users.noreply.github.com>\nDescription: test package for the flat repository check\n' $p > $d/DEBIAN/control
+            echo "flat repository test $p" > $d/usr/share/doc/crearmbian-flat-test-$p/README
+            dpkg-deb --root-owner-group -b $d "crearmbian-flat-test-${p}_1.0+test~1_all.deb"
+          done
+          ls -l *.deb
+      - name: Test releases
+        run: |
+          notes="UNSIGNED TEST. A throwaway release for checking that apt can read packages from GitHub releases. It is deleted when the check ends."
+          gh release create "$PKG_TAG" --prerelease --title "UNSIGNED TEST: flat repository check (package)" --notes "$notes" crearmbian-flat-test-a_*.deb
+          gh release create "$IDX_TAG" --prerelease --title "UNSIGNED TEST: flat repository check (index)" --notes "$notes" crearmbian-flat-test-b_*.deb
+          # GitHub may rename assets; take the names it gave them
+          for t in "$PKG_TAG" "$IDX_TAG"; do gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq '.assets[] | "\(.name) \(.size)"'; done
+          a=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PKG_TAG" --jq '.assets[0].name')
+          b=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$IDX_TAG" --jq '.assets[0].name')
+          printf '{"%s": "%s"}' "$(ls crearmbian-flat-test-a_*.deb)" "$a" > names-a.json
+          printf '{"%s": "%s"}' "$(ls crearmbian-flat-test-b_*.deb)" "$b" > names-b.json
+          # a: Filename relative to the URI (the plan); b: relative to the index's folder
+          python3 -I scripts/aptindex.py stanzas "$PKG_TAG" a.part crearmbian-flat-test-a_*.deb --names names-a.json
+          python3 -I scripts/aptindex.py stanzas "" b.part crearmbian-flat-test-b_*.deb --names names-b.json
+          python3 -I scripts/aptindex.py index idx test-flat a.part b.part
+          cat idx/Packages idx/Release
+          gh release upload "$IDX_TAG" idx/Packages idx/Packages.xz idx/Release
+      - name: Where the download redirect goes
+        run: |
+          a=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PKG_TAG" --jq '.assets[0].name')
+          curl -sSI "https://github.com/$GITHUB_REPOSITORY/releases/download/$PKG_TAG/$a" | grep -i -E '^(HTTP|location)' | sed 's/?.*//'
+          curl -sSI "https://github.com/$GITHUB_REPOSITORY/releases/download/$IDX_TAG/InRelease" | grep -i '^HTTP'
+      - name: apt on trixie and bookworm
+        run: |
+          for dist in trixie bookworm; do
+            echo "::group::$dist"
+            docker run --rm -e REPO="https://github.com/$GITHUB_REPOSITORY/releases/download/" -e IDX="$IDX_TAG" debian:$dist bash -c '
+              set -e
+              apt-get -q update >/dev/null
+              apt-get -q -y install ca-certificates >/dev/null
+              echo "deb [trusted=yes] $REPO $IDX/" > /etc/apt/sources.list.d/flat.list
+              apt-get -o Debug::Acquire::https=true update 2>&1 | grep -E -i "^(GET|HTTP/|Location)|github|flat" | sed "s/?.*//" | head -40
+              apt-cache policy crearmbian-flat-test-a crearmbian-flat-test-b
+              apt-get --print-uris -y install crearmbian-flat-test-a crearmbian-flat-test-b | grep "^'"'"'" || true
+              a=fail; b=fail
+              apt-get -q -y install crearmbian-flat-test-a && a=ok
+              apt-get -q -y install crearmbian-flat-test-b && b=ok
+              apt --version | head -n 1
+              echo "RESULT relative to the URI: $a; relative to the folder: $b"
+            ' | tee "result-$dist.txt"
+            echo "::endgroup::"
+          done
+          grep -h RESULT result-*.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Delete the test releases
+        if: always()
+        run: |
+          for t in "$PKG_TAG" "$IDX_TAG"; do gh release delete "$t" --yes --cleanup-tag || true; done
+
+  apt-gpgv:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: apt 3.0 without sqv
+        run: |
+          # A copy of trixie's InRelease with one byte changed, served locally:
+          # apt must refuse it.
+          mkdir -p bad/dists/trixie
+          curl -sSf -o bad/dists/trixie/InRelease https://deb.debian.org/debian/dists/trixie/InRelease
+          python3 -I -c 'import sys; p = sys.argv[1]; t = open(p).read(); i = t.index("\nSHA256:\n ") + 10
+          t = t[:i] + ("0" if t[i] != "0" else "1") + t[i + 1:]; open(p, "w").write(t)' bad/dists/trixie/InRelease
+          grep -m1 -A1 '^SHA256:' bad/dists/trixie/InRelease | cut -c1-30
+          (cd bad && python3 -I -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+          docker run --rm --network host debian:trixie bash -c '
+            set -e
+            apt-get -q update >/dev/null
+            apt-get -q -y install gpgv >/dev/null
+            apt --version | head -n 1
+            echo "== sqv installed? $(dpkg-query -W -f="\${Status}" sqv 2>/dev/null || echo no)"
+            dpkg --remove --force-depends sqv >/dev/null 2>&1 || true
+            test ! -e /usr/bin/sqv && echo "== sqv removed; gpgv: $(gpgv --version | head -n 1)"
+            echo "== update against Debian, which is signed"
+            apt-get -o Debug::Acquire::gpgv=true update 2>&1 | grep -i -E "gpgv|sqv|GOODSIG|VALIDSIG|^(Get|Hit|Err|W:|E:)" | head -20
+            apt-get update >/dev/null 2>&1 && echo "RESULT good signature accepted (gpgv)"
+            echo "== update against a tampered InRelease"
+            echo "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://127.0.0.1:8765/ trixie main" > /etc/apt/sources.list.d/bad.list
+            if apt-get update > /tmp/out 2>&1; then echo "RESULT tampered InRelease ACCEPTED"; else
+              grep -E "^(W|E):|BADSIG|signature" /tmp/out | head -5; echo "RESULT tampered InRelease refused"; fi
+          ' | tee result.txt
+          grep RESULT result.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          ! grep -q ACCEPTED result.txt
+
+  probe:
+    name: probe ${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [gcc-14, glibc, apt]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get -q update
+          sudo apt-get -q -y install mmdebstrap qemu-user-static binfmt-support debian-archive-keyring
+      - name: Probe
+        run: sudo PROBE=yes scripts/build-package.sh "${{ matrix.package }}" trixie out 2>&1 | tee probe.log
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### ${{ matrix.package }}"; echo '```'; sed -n '/^== probe/,$p' probe.log | cut -c1-400 | head -80; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

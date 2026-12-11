@@ -1,0 +1,9 @@
+# gcc-14: no 64-bit time_t default on mipsel; C, C++ and Fortran only, no
+# n32/64 multilib, no sanitizers, no profile-guided or LTO build of the
+# compiler and no three-stage bootstrap. debian/control is regenerated to
+# match, which drops the Ada, D and Rust build dependencies.
+SUFFIX=+crearmbian1
+OPTIONS="nolang=ada,d,go,m2,rust,objc,obj-c++,jit,biarch,nvptx,gcn,hppa64,asan,lsan,tsan,hwasan,ubsan,vtv nopgo nolto nostrap"
+PREP_PKGS="lsb-release m4 dpkg-dev"
+PREP_CMD="debian/rules control"
+CHANGES="Built for crearmbian mipsel: no 64-bit time_t default on mipsel; C, C++ and Fortran only, without multilib or sanitizers."

@@ -4,21 +4,56 @@
 #
 #   sudo scripts/build-package.sh PACKAGE SUITE OUTDIR
 #
-# PACKAGE is a source package; SUITE is where its source comes from (trixie or
-# bookworm). OUTDIR gets the .deb files, build.log and result.json.
-# Environment: ARCH (mipsel), BASE (bookworm), JOBS (all cores), MIRROR.
+# PACKAGE is a source package. SUITE is where its source comes from: trixie
+# (with trixie-updates and trixie-security), bookworm or bookworm-security; the
+# newest version there is built. OUTDIR gets the .deb files, build.log,
+# result.json, and the exact source that was built (OUTDIR/source).
+#
+# Environment:
+#   BASE        the system the build runs in (bookworm)
+#   BACKPORTS   yes: add BASE-backports and prefer it for build dependencies (yes)
+#   LOCAL_REPO  a folder holding a flat apt repository of our own packages, which
+#               is preferred to Debian's wherever it has a newer version
+#   UPGRADE     packages to install from LOCAL_REPO before anything else
+#   PROFILES    build profiles (nocheck nodoc)
+#   PROBE       yes: only show what would be built and what it needs
+#   ARCH (mipsel), JOBS (all cores), MIRROR, SECURITY_MIRROR
+#
+# packages/SUITE/PACKAGE/config, if there is one, may set SUFFIX (appended to the
+# version, for patched sources), INDEP (yes: build the Architecture: all
+# packages too), OPTIONS and EXTRA_PROFILES (added to DEB_BUILD_OPTIONS and
+# the profiles), PREP_PKGS and PREP_CMD (installed, then run in the source tree
+# before the build dependencies are worked out) and CHANGES (changelog text).
+# packages/SUITE/PACKAGE/*.patch are applied to the source in name order.
 set -euo pipefail
 
 if [ $# -ne 3 ]; then sed -n '5p' "$0" | cut -c3- >&2; exit 2; fi
 package=$1 suite=$2 out=$3
 ARCH=${ARCH:-mipsel} BASE=${BASE:-bookworm} JOBS=${JOBS:-$(nproc)}
+BACKPORTS=${BACKPORTS:-yes} PROFILES=${PROFILES:-nocheck nodoc} PROBE=${PROBE:-no}
+LOCAL_REPO=${LOCAL_REPO:-} UPGRADE=${UPGRADE:-}
 MIRROR=${MIRROR:-http://deb.debian.org/debian}
+SECURITY_MIRROR=${SECURITY_MIRROR:-http://security.debian.org/debian-security}
+MAINT="crearmbian mipsel builds <509630+destinal@users.noreply.github.com>"
 
 [[ $package =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || { echo "not a package name: $package" >&2; exit 2; }
-[[ $suite =~ ^[a-z-]+$ ]] || { echo "not a suite: $suite" >&2; exit 2; }
+[[ $suite =~ ^(trixie|bookworm|bookworm-security)$ ]] || { echo "not a suite: $suite" >&2; exit 2; }
 [ "$(id -u)" = 0 ] || { echo "run this as root (it makes a chroot)" >&2; exit 2; }
 
-mkdir -p "$out"
+here=$(dirname "$(realpath "$0")")
+pkgdir=$here/../packages/$suite/$package
+SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES=""
+if [ -f "$pkgdir/config" ]; then
+    # shellcheck source=/dev/null
+    . "$pkgdir/config"
+fi
+profiles="$PROFILES $EXTRA_PROFILES"
+profiles_csv=$(echo $profiles | tr ' ' ',')
+options="nocheck noautodbgsym parallel=$JOBS $OPTIONS"
+case " $profiles " in *" nodoc "*) options="$options nodoc" ;; esac
+if [ "$INDEP" = yes ]; then build_opt=-b arch_only=(); else build_opt=-B arch_only=(--arch-only); fi
+
+mkdir -p "$out/source"
 out=$(realpath "$out")
 work=$(mktemp -d /var/tmp/build-package.XXXXXX)
 root=$work/root
@@ -34,8 +69,12 @@ in_root() {
         mount -t proc proc "$root/proc"
         mount --rbind /dev "$root/dev"
         exec chroot "$root" env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/build \
-            LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive "$@"' in_root "$root" "$@"
+            LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive \
+            DEB_BUILD_PROFILES="$PROFILES_IN" DEB_BUILD_OPTIONS="$OPTIONS_IN" "$@"' \
+        in_root "$root" "$@"
 }
+export PROFILES_IN=$profiles OPTIONS_IN=$options
+as_builder() { in_root su builder -s /bin/bash -c "$1"; }
 
 state=failed step=setup version="" t_setup=0 t_deps=0 t_build=0 started=$SECONDS
 record() {
@@ -44,9 +83,10 @@ record() {
         [ -e "$f" ] || continue
         debs=$((debs + 1)); bytes=$((bytes + $(stat -c %s "$f")))
     done
-    printf '{"package":"%s","suite":"%s","version":"%s","arch":"%s","state":"%s","step":"%s","jobs":%d,"setup_s":%d,"deps_s":%d,"build_s":%d,"debs":%d,"bytes":%d}\n' \
+    printf '{"package":"%s","suite":"%s","version":"%s","arch":"%s","state":"%s","step":"%s","jobs":%d,"setup_s":%d,"deps_s":%d,"build_s":%d,"debs":%d,"bytes":%d,"patched":%s,"profiles":"%s","commit":"%s"}\n' \
         "$package" "$suite" "$version" "$ARCH" "$state" "$step" "$JOBS" \
-        "$t_setup" "$t_deps" "$t_build" "$debs" "$bytes" > "$out/result.json"
+        "$t_setup" "$t_deps" "$t_build" "$debs" "$bytes" "$([ -n "$SUFFIX" ] && echo true || echo false)" \
+        "$(echo $profiles)" "${GITHUB_SHA:-}" > "$out/result.json"
 }
 trap 'record; rm -rf --one-file-system "$work"' EXIT
 
@@ -55,46 +95,108 @@ mmdebstrap --quiet --arch="$ARCH" --variant=buildd --components=main \
     --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
     --include=ca-certificates,debian-archive-keyring,fakeroot \
     "$BASE" "$root" "$MIRROR"
-cat > "$root/etc/apt/sources.list" <<SOURCES
-deb $MIRROR $BASE main
-deb $MIRROR $BASE-backports main
-deb-src $MIRROR $suite main
-SOURCES
+{
+    echo "deb $MIRROR $BASE main"
+    echo "deb $MIRROR $BASE-updates main"
+    [ "$BACKPORTS" = yes ] && echo "deb $MIRROR $BASE-backports main"
+    case $suite in
+        trixie)
+            echo "deb-src $MIRROR trixie main"
+            echo "deb-src $MIRROR trixie-updates main"
+            echo "deb-src $SECURITY_MIRROR trixie-security main" ;;
+        bookworm) echo "deb-src $MIRROR bookworm main" ;;
+        bookworm-security) echo "deb-src $SECURITY_MIRROR bookworm-security main" ;;
+    esac
+    [ -n "$LOCAL_REPO" ] && echo "deb [trusted=yes] file:/srv/repo ./"
+} > "$root/etc/apt/sources.list"
+if [ -n "$LOCAL_REPO" ]; then
+    mkdir -p "$root/srv/repo"
+    cp -r "$LOCAL_REPO"/. "$root/srv/repo/"
+    # as high as backports, so the newer of the two wins
+    printf 'Package: *\nPin: release o=crearmbian\nPin-Priority: 990\n' > "$root/etc/apt/preferences.d/crearmbian"
+fi
 cp /etc/resolv.conf "$root/etc/resolv.conf"
 in_root useradd --create-home --home-dir /build builder
 in_root apt-get -q update
+if [ -n "$UPGRADE" ]; then
+    # shellcheck disable=SC2086
+    in_root apt-get -q -y --no-install-recommends install $UPGRADE
+fi
 t_setup=$((SECONDS - started))
 
-echo "== what $package needs to build"
-step=deps started=$SECONDS
-in_root apt-get -q -y --no-install-recommends --arch-only -P nocheck \
-    -t "$BASE-backports" build-dep "$package/$suite"
-in_root su builder -s /bin/bash -c "cd /build && apt-get -q source '$package/$suite'"
+echo "== the source of $package"
+step=source started=$SECONDS
+for v in $(in_root apt-cache showsrc --only-source "$package" | sed -n 's/^Version: //p'); do
+    if [ -z "$version" ] || dpkg --compare-versions "$v" gt "$version"; then version=$v; fi
+done
+[ -n "$version" ] || { echo "no source package $package in $suite" >&2; exit 1; }
+as_builder "cd /build && apt-get -q source --download-only '$package=$version' && dpkg-source -x *.dsc src >/dev/null"
+find "$root/build" -maxdepth 1 -type f ! -name ".*" -exec cp -t "$out/source" {} +
+for p in "$pkgdir"/*.patch; do
+    [ -e "$p" ] || continue
+    echo "applying $(basename "$p")"
+    in_root su builder -s /bin/bash -c "cd /build/src && patch -p1 --no-backup-if-mismatch" < "$p"
+    cp "$p" "$out/source/"
+done
+[ -f "$pkgdir/config" ] && cp "$pkgdir/config" "$out/source/crearmbian-config"
+if [ -n "$SUFFIX" ]; then
+    # shellcheck disable=SC2016  # expanded in the chroot
+    as_builder 'cd /build/src && v=$(dpkg-parsechangelog -S Version) d=$(dpkg-parsechangelog -S Date) &&
+        dist=$(dpkg-parsechangelog -S Distribution) &&
+        { printf "%s (%s) %s; urgency=medium\n\n" "'"$package"'" "$v'"$SUFFIX"'" "$dist"
+          printf "%s\n" "'"$CHANGES"'" | fold -s -w 72 | sed "1s/^/  * /; 1!s/^/    /"
+          printf "\n -- %s  %s\n\n" "'"$MAINT"'" "$d"
+          cat debian/changelog; } > debian/changelog.new && mv debian/changelog.new debian/changelog'
+fi
+version=$(as_builder "cd /build/src && dpkg-parsechangelog -S Version")
 t_deps=$((SECONDS - started))
 
-dsc=$(find "$root/build" -maxdepth 1 -name '*.dsc' -printf '%f\n' | head -n 1)
-version=$(sed -n 's/^Version: //p' "$root/build/$dsc" | head -n 1)
+echo "== what $package $version needs to build"
+step=deps started=$SECONDS
+if [ -n "$PREP_PKGS" ]; then
+    # shellcheck disable=SC2086
+    in_root apt-get -q -y --no-install-recommends install $PREP_PKGS
+fi
+if [ -n "$PREP_CMD" ]; then
+    as_builder "cd /build/src && $PREP_CMD"
+fi
+target=()
+[ "$BACKPORTS" = yes ] && target=(-t "$BASE-backports")
+if [ "$PROBE" = yes ]; then
+    echo "== probe: the packages it would build"
+    sed -n 's/^Package: //p' "$root/build/src/debian/control" | tr '\n' ' '; echo
+    echo "== probe: its build dependencies, as dpkg sees them now"
+    in_root bash -c "cd /build/src && dpkg-checkbuilddeps ${arch_only[*]:+-B} -P '$profiles_csv'" || true
+    echo "== probe: can apt install them?"
+    in_root bash -c "cd /build && apt-get -s -q --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src" |
+        grep -v '^Inst\|^Conf' || true
+    in_root bash -c "cd /build && apt-get -s -q --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src" |
+        grep -c '^Inst' || true
+    state=probed step=deps
+    exit 0
+fi
+in_root bash -c "cd /build && apt-get -q -y --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src"
+t_deps=$((t_deps + SECONDS - started))
 
-echo "== building $package $version with $JOBS jobs"
+echo "== building $package $version with $JOBS jobs ($build_opt, profiles: $profiles)"
 step=build started=$SECONDS
 set +e
-in_root offline su builder -s /bin/bash -c "
-    cd /build/*/ &&
-    DEB_BUILD_PROFILES=nocheck DEB_BUILD_OPTIONS='nocheck noautodbgsym parallel=$JOBS' \
-        dpkg-buildpackage -B -us -uc -rfakeroot" > "$out/build.log" 2>&1
+in_root offline su builder -s /bin/bash -c \
+    "cd /build/src && dpkg-buildpackage $build_opt -us -uc -rfakeroot" > "$out/build.log" 2>&1
 rc=$?
 set -e
 t_build=$((SECONDS - started))
-find "$root/build" -maxdepth 1 -name '*.deb' -exec cp -t "$out" {} +
+find "$root/build" -maxdepth 1 \( -name '*.deb' -o -name '*.buildinfo' -o -name '*.changes' \) -exec cp -t "$out" {} +
 
 if [ $rc -ne 0 ]; then
     echo "the build failed ($rc); the end of its log:"
-    tail -n 60 "$out/build.log"
+    tail -n 80 "$out/build.log"
     exit 1
 fi
 for f in "$out"/*.deb; do
     got=$(dpkg-deb -f "$f" Architecture)
-    [ "$got" = "$ARCH" ] || { echo "$(basename "$f") is for $got, not $ARCH" >&2; exit 1; }
+    case $got in "$ARCH") ;; all) [ "$INDEP" = yes ] || { echo "$(basename "$f") is for all" >&2; exit 1; } ;;
+        *) echo "$(basename "$f") is for $got, not $ARCH" >&2; exit 1 ;; esac
 done
 state=built step=finished
 echo "== built $package $version in $((t_build / 60)) min $((t_build % 60)) s"

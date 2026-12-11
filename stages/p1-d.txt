@@ -1,0 +1,14 @@
+# Pass 1, stage D: what needs cython3 3.x, libselinux 3.8 or gobject-introspection.
+# Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck nodoc
+upgrade: dpkg dpkg-dev libdpkg-perl
+publish: no
+---
+dbus-fast
+harfbuzz big
+libsemanage
+numpy big

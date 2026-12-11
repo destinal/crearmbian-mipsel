@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Copies a source package's Architecture: all binaries from Debian, checked.
 
-    python3 -I scripts/debian-all.py SUITE SOURCE VERSION OUTDIR
+    python3 -I scripts/debian-all.py SUITE SOURCE VERSION OUTDIR [--source]
 
 SUITE is trixie (with trixie-updates and trixie-security), bookworm or
 bookworm-security. VERSION is the source version, or "newest". Each InRelease
 must carry a good signature from a key in Debian's archive keyring (checked
 with gpgv), and each file its hash from the signed index. Prints the version
-copied. Exits 1 if nothing matched and VERSION was "newest".
+copied. Exits 1 if nothing matched and VERSION was "newest". With --source,
+the source package (.dsc and the files it names) goes to OUTDIR/source too.
 """
 import hashlib
 import lzma
@@ -17,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+
+SUITE = ""
 
 KEYRING = "/usr/share/keyrings/debian-archive-keyring.gpg"
 DEB = "https://deb.debian.org/debian"
@@ -80,18 +83,45 @@ def vercmp(a, b):
     return 0 if a == b else (1 if subprocess.run(["dpkg", "--compare-versions", a, "gt", b]).returncode == 0 else -1)
 
 
+def signed_index(base, name, release, path):
+    want, size = sha256_of(release, path)
+    if not want:
+        return None
+    data = fetch(f"{base}/dists/{name}/{path}")
+    if hashlib.sha256(data).hexdigest() != want or len(data) != size:
+        sys.exit(f"{base} {name}: {path} does not match its signed hash")
+    return lzma.decompress(data).decode("utf-8")
+
+
+def copy_source(source, version, out):
+    for base, name in SUITES[SUITE]:
+        text = signed_index(base, name, verified_release(base, name), "main/source/Sources.xz")
+        for s in stanzas(text or ""):
+            if s["Package"] != source or s["Version"] != version:
+                continue
+            os.makedirs(out, exist_ok=True)
+            for line in s["Checksums-Sha256"].strip().split("\n"):
+                h, _, fname = line.split()
+                data = fetch(f"{base}/{s['Directory']}/{fname}")
+                if hashlib.sha256(data).hexdigest() != h:
+                    sys.exit(f"{fname}: hash mismatch")
+                with open(os.path.join(out, fname), "wb") as f:
+                    f.write(data)
+            return
+    sys.exit(f"no source {source} {version} in {SUITE}")
+
+
 def main():
-    suite, source, version, out = sys.argv[1:5]
-    found = []  # (base, stanza)
+    global SUITE
+    with_source = "--source" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--source"]
+    suite, source, version, out = args[:4]
+    SUITE = suite
+    found = []  # (base, stanza, source version)
     for base, name in SUITES[suite]:
         release = verified_release(base, name)
-        want, size = sha256_of(release, "main/binary-all/Packages.xz")
-        if not want:
-            continue
-        data = fetch(f"{base}/dists/{name}/main/binary-all/Packages.xz")
-        if hashlib.sha256(data).hexdigest() != want or len(data) != size:
-            sys.exit(f"{base} {name}: Packages.xz does not match its signed hash")
-        for s in stanzas(lzma.decompress(data).decode("utf-8")):
+        text = signed_index(base, name, release, "main/binary-all/Packages.xz")
+        for s in stanzas(text or ""):
             m = re.match(r"(\S+)(?:\s*\((\S+)\))?", s.get("Source", s["Package"]))
             if m.group(1) == source:
                 found.append((base, s, m.group(2) or s["Version"]))
@@ -114,6 +144,8 @@ def main():
         with open(os.path.join(out, os.path.basename(s["Filename"])), "wb") as f:
             f.write(data)
         print(f"copied {os.path.basename(s['Filename'])}", file=sys.stderr)
+    if with_source:
+        copy_source(source, version, os.path.join(out, "source"))
     print(version)
 
 

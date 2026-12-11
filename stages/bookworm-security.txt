@@ -1,0 +1,44 @@
+# Bookworm's security fixes, rebuilt for mipsel. Debian stopped building
+# bookworm-security for mipsel when bookworm went to LTS (June 2026).
+#
+# The list: every source in bookworm-security (as of 2026-12-11) with a newer
+# version than bookworm mipsel has, among the sources of a crearmbian image
+# (the T113 trixie image's packages, mapped to their bookworm names, and their
+# dependencies; plus gcc, libc6-dev, python3-dev, git, nginx, hostapd,
+# dnsmasq-base, avahi-daemon and ustreamer).
+# Left out: linux (only linux-libc-dev, headers, would come from it, at the
+# cost of a whole kernel build; the printers run crearmbian's own kernel).
+# Built like Debian's own, with the test suites skipped (nocheck).
+channel: bookworm-security
+suite: bookworm-security
+base: bookworm
+backports: no
+profiles: nocheck
+publish: yes
+---
+apt
+brotli
+cyrus-sasl2
+dbus
+expat
+glibc big
+libevent
+libpng1.6
+libssh2
+libzstd
+nginx
+openssl big
+pam
+pcre2
+perl big
+python3.11 big
+rsync
+rsyslog
+tiff
+util-linux
+xz-utils
+zlib
+ca-certificates copy
+pyasn1 copy
+tzdata copy
+wireless-regdb copy

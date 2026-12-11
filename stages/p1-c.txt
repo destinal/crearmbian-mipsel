@@ -1,0 +1,37 @@
+# Pass 1, stage C: Python packages (with trixie's python3), gobject-introspection,
+# and the rest that needs stage B.
+# Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck nodoc
+upgrade: dpkg dpkg-dev libdpkg-perl
+publish: no
+---
+apparmor big
+audit
+avahi
+brotli
+cython big
+device-tree-compiler
+gobject-introspection
+graphite2
+lapack big
+libcap-ng
+libgpiod
+libseccomp
+libselinux
+markupsafe
+netplan.io
+newt
+nftables
+pillow big
+py-lmdb
+python-cffi
+python-greenlet
+python-msgpack
+python-tornado
+python-wrapt
+pyyaml
+u-boot big

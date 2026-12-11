@@ -1,0 +1,163 @@
+# Pass 1, stage A: the toolchain, perl, python3.13 and the plain C packages.
+# Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck nodoc
+upgrade: dpkg dpkg-dev libdpkg-perl
+publish: no
+---
+acl
+apt
+attr
+base-files
+base-passwd
+bash
+bc
+binutils big
+bzip2
+cdebconf
+coreutils
+cpio
+cron
+curl
+cyrus-sasl2
+dash
+db5.3 big
+dbus
+debianutils
+dialog
+diffutils
+dnsmasq
+dosfstools
+dracut
+e2fsprogs
+elfutils
+ethtool
+expat
+findutils
+fping
+freetype
+fribidi
+fuse3
+gawk
+gcc-14 big
+gdbm
+git big
+gmp
+gnupg2 big
+grep
+gzip
+hostname
+htop
+init-system-helpers
+initramfs-tools
+iproute2
+iptables
+iputils
+isl
+iw
+jansson
+jbigkit
+kbd
+keyutils
+klibc
+krb5
+lcms2
+lerc
+less
+libassuan
+libbpf
+libbsd
+libcap2
+libcbor
+libdaemon
+libdeflate
+libedit
+libestr
+libevent
+libfastjson
+libffi
+libfido2
+libgpg-error
+libidn2
+libimagequant
+libjpeg-turbo
+libksba
+liblognorm
+libmd
+libmnl
+libnetfilter-conntrack
+libnfnetlink
+libnftnl
+libnl3
+libpng1.6
+libpsl
+libsepol
+libsigsegv
+libsodium
+libssh2
+libtasn1-6
+libtirpc
+libunistring
+libusb-1.0
+libwebp
+libxau
+libxcb
+libxcrypt
+libxdmcp
+libyaml
+libzstd
+lmdb
+logrotate
+lsof
+lz4
+mawk
+mmc-utils
+mpclib3
+mpfr4
+nano
+ncurses
+nettle
+nghttp2
+nghttp3
+ngtcp2
+npth
+openjpeg2
+openssl big
+p11-kit
+pam
+pcre2
+pcsc-lite
+perl big
+popt
+procps
+psmisc
+python3.13 big
+raqm
+readline
+rpcsvc-proto
+rsync
+rsyslog
+rtmpdump
+sed
+shadow
+slang2
+sqlite3
+sudo
+systemd big
+sysvinit
+tar
+tcp-wrappers
+tiff
+usbutils
+ustreamer
+util-linux
+wget
+wireguard
+wpa
+wtmpdb
+xxhash
+xz-utils
+zlib

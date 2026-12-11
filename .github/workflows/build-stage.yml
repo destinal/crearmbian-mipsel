@@ -1,0 +1,208 @@
+name: build a stage
+# Builds the packages of one stage file (stages/NAME.txt) in parallel, each in
+# its own job, and gathers them into an apt repository (an artifact) for the
+# stages after it. Stages with "publish: yes" also go out as GitHub releases:
+# one per source package (its .deb files and its source), plus a signed index.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Stage (a file in stages/, without .txt)"
+        required: true
+      only:
+        description: "Build only these packages of the stage (space-separated; empty: all)"
+        default: ""
+      repo_run:
+        description: "Run ID whose repository artifact has our earlier packages for this channel (empty: none)"
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  STAGE: ${{ inputs.stage }}
+  REPO_RUN: ${{ inputs.repo_run }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.read.outputs.matrix }}
+      channel: ${{ steps.read.outputs.channel }}
+      suite: ${{ steps.read.outputs.suite }}
+      base: ${{ steps.read.outputs.base }}
+      backports: ${{ steps.read.outputs.backports }}
+      profiles: ${{ steps.read.outputs.profiles }}
+      upgrade: ${{ steps.read.outputs.upgrade }}
+      publish: ${{ steps.read.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: read
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          [[ $STAGE =~ ^[a-z0-9-]+$ ]] || { echo "not a stage name: $STAGE"; exit 1; }
+          [[ -z $REPO_RUN || $REPO_RUN =~ ^[0-9]+$ ]] || { echo "not a run ID: $REPO_RUN"; exit 1; }
+          python3 -I scripts/stage.py "stages/$STAGE.txt" "$ONLY" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PKG: ${{ matrix.package }}
+      MODE: ${{ matrix.mode }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      SUITE: ${{ needs.plan.outputs.suite }}
+      BASE: ${{ needs.plan.outputs.base }}
+      BACKPORTS: ${{ needs.plan.outputs.backports }}
+      PROFILES: ${{ needs.plan.outputs.profiles }}
+      UPGRADE: ${{ needs.plan.outputs.upgrade }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Make room
+        if: matrix.big
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/local/.ghcup
+          df -h / | tail -n 1
+      - name: Tools
+        run: |
+          sudo apt-get -q update
+          sudo apt-get -q -y install mmdebstrap qemu-user-static binfmt-support debian-archive-keyring
+      - name: Our earlier packages
+        if: env.REPO_RUN != '' && matrix.mode == 'build'
+        uses: actions/download-artifact@v8
+        with:
+          name: repo-${{ needs.plan.outputs.channel }}
+          path: localrepo
+          run-id: ${{ inputs.repo_run }}
+          github-token: ${{ github.token }}
+      - name: Build
+        if: matrix.mode == 'build'
+        run: |
+          [ -d localrepo ] && export LOCAL_REPO=$PWD/localrepo
+          sudo -E scripts/build-package.sh "$PKG" "$SUITE" out
+      - name: Debian's Architecture-all packages
+        run: |
+          if [ "$MODE" = copy ]; then
+            mkdir -p out
+            v=$(python3 -I scripts/debian-all.py "$SUITE" "$PKG" newest out --source)
+            printf '{"package":"%s","suite":"%s","version":"%s","arch":"all","state":"copied","step":"finished","debs":%d}\n' \
+              "$PKG" "$SUITE" "$v" "$(ls out/*.deb | wc -l)" > out/result.json
+          elif jq -e '.patched' out/result.json >/dev/null; then
+            echo "patched source: its Architecture-all packages, if any, were built here"
+          else
+            python3 -I scripts/debian-all.py "$SUITE" "$PKG" "$(jq -r .version out/result.json)" out
+          fi
+          ls out
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pkg-${{ matrix.package }}
+          path: out
+          retention-days: 30
+          if-no-files-found: ignore
+
+  collect:
+    needs: [plan, build]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    env:
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Our earlier packages
+        if: env.REPO_RUN != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: repo-${{ needs.plan.outputs.channel }}
+          path: repo
+          run-id: ${{ inputs.repo_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pkg-*
+          path: results
+      - name: Repository
+        run: |
+          mkdir -p repo
+          for r in results/*/result.json; do
+            case $(jq -r .state "$r") in built|copied) cp "$(dirname "$r")"/*.deb repo/ ;; esac
+          done
+          rm -f repo/Packages repo/Packages.xz repo/Release
+          python3 -I scripts/aptindex.py stanzas "" stanzas.txt repo/*.deb
+          python3 -I scripts/aptindex.py index repo "$CHANNEL" stanzas.txt
+          # drop the .deb files that newer versions replaced
+          sed -n 's/^Filename: //p' repo/Packages | sort > keep.txt
+          (cd repo && ls *.deb | sort | comm -23 - ../keep.txt | xargs -r rm -v)
+          du -sh repo
+      - uses: actions/upload-artifact@v7
+        with:
+          name: repo-${{ needs.plan.outputs.channel }}
+          path: repo
+          retention-days: 90
+      - name: Summary
+        run: python3 -I scripts/summary.py results | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [plan, build, collect]
+    if: always() && needs.collect.result == 'success' && needs.plan.outputs.publish == 'yes'
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      SIGNING_SUBKEY: CD509B78977E9AE26CCC1C4E71BC911B86FC6920
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pkg-*
+          path: results
+      - name: One release per source package
+        run: scripts/publish-sources.sh results "$CHANNEL"
+      - name: Index
+        run: |
+          # every release of this channel's sources, old and new
+          mkdir -p parts idx
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep "^$CHANNEL-src-" | while read -r t; do
+            gh release download "$t" --pattern Packages.part --output "parts/$t.part"
+          done
+          ls parts | wc -l
+          python3 -I scripts/aptindex.py index idx "$CHANNEL" parts/*.part
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          set +x
+          export GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/gnupg.XXXXXX")
+          trap 'gpgconf --kill all 2>/dev/null; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --quiet --import 2>/dev/null
+          unset SIGNING_KEY
+          sign=(gpg --batch --quiet --pinentry-mode error --local-user "$SIGNING_SUBKEY!" --digest-algo SHA512)
+          "${sign[@]}" --clearsign --output idx/InRelease idx/Release
+          "${sign[@]}" --armor --detach-sign --output idx/Release.gpg idx/Release
+      - name: Check the signatures with the published key
+        run: |
+          gpg --dearmor < keys/crearmbian-archive.asc > "$RUNNER_TEMP/keyring.gpg"
+          gpgv --keyring "$RUNNER_TEMP/keyring.gpg" idx/InRelease
+          gpgv --keyring "$RUNNER_TEMP/keyring.gpg" idx/Release.gpg idx/Release
+      - name: Publish the index
+        run: scripts/publish-index.sh idx "$CHANNEL"

@@ -1,0 +1,22 @@
+# Pass 1, stage B: what needs stage A's gcc-14, python3.13 or perl.
+# Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck nodoc
+upgrade: dpkg dpkg-dev libdpkg-perl
+publish: no
+---
+gcc-defaults
+glib2.0
+glibc big
+gnutls28
+kmod
+libgcrypt20
+liblocale-gettext-perl
+libtext-charwidth-perl
+nginx
+openldap big
+openssh
+python3-defaults

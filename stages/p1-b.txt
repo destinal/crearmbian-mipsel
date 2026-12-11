@@ -9,6 +9,8 @@ profiles: nocheck
 upgrade: dpkg dpkg-dev libdpkg-perl
 publish: no
 ---
+# from stage A: needs trixie's systemd-dev (units in /usr/lib/systemd/system)
+pcsc-lite
 gcc-defaults
 glib2.0
 glibc big

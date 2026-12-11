@@ -23,7 +23,8 @@
 # version, for patched sources), INDEP (yes: build the Architecture: all
 # packages too), OPTIONS and EXTRA_PROFILES (added to DEB_BUILD_OPTIONS and
 # the profiles), PREP_PKGS and PREP_CMD (installed, then run in the source tree
-# before the build dependencies are worked out) and CHANGES (changelog text).
+# before the build dependencies are worked out), DROP_BUILD_DEPS (build
+# dependencies that the options make unnecessary) and CHANGES (changelog text).
 # packages/SUITE/PACKAGE/*.patch are applied to the source in name order.
 set -euo pipefail
 
@@ -42,7 +43,7 @@ MAINT="crearmbian mipsel builds <509630+destinal@users.noreply.github.com>"
 
 here=$(dirname "$(realpath "$0")")
 pkgdir=$here/../packages/$suite/$package
-SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES=""
+SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS=""
 if [ -f "$pkgdir/config" ]; then
     # shellcheck source=/dev/null
     . "$pkgdir/config"
@@ -159,6 +160,10 @@ if [ -n "$PREP_PKGS" ]; then
 fi
 if [ -n "$PREP_CMD" ]; then
     as_builder "cd /build/src && $PREP_CMD"
+fi
+if [ -n "$DROP_BUILD_DEPS" ]; then
+    # shellcheck disable=SC2086
+    python3 -I "$here/drop-build-deps.py" "$root/build/src/debian/control" $DROP_BUILD_DEPS
 fi
 target=()
 [ "$BACKPORTS" = yes ] && target=(-t "$BASE-backports")

@@ -94,7 +94,10 @@ jobs:
         if: matrix.mode == 'build'
         run: |
           [ -d localrepo ] && export LOCAL_REPO=$PWD/localrepo
-          sudo -E scripts/build-package.sh "$PKG" "$SUITE" out
+          rc=0
+          sudo -E scripts/build-package.sh "$PKG" "$SUITE" out || rc=$?
+          sudo chown -R "$(id -u):$(id -g)" out
+          exit $rc
       - name: Debian's Architecture-all packages
         run: |
           if [ "$MODE" = copy ]; then
@@ -102,7 +105,7 @@ jobs:
             v=$(python3 -I scripts/debian-all.py "$SUITE" "$PKG" newest out --source)
             printf '{"package":"%s","suite":"%s","version":"%s","arch":"all","state":"copied","step":"finished","debs":%d}\n' \
               "$PKG" "$SUITE" "$v" "$(ls out/*.deb | wc -l)" > out/result.json
-          elif jq -e '.patched' out/result.json >/dev/null; then
+          elif [ "$(jq -r .patched out/result.json)" = true ]; then
             echo "patched source: its Architecture-all packages, if any, were built here"
           else
             python3 -I scripts/debian-all.py "$SUITE" "$PKG" "$(jq -r .version out/result.json)" out

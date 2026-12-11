@@ -58,6 +58,9 @@ a protected GitHub environment, and every signed publication waits for the
 owner's approval. Test releases made before the key existed were unsigned, and
 said so.
 
+The Release files have no `Valid-Until` date for now, so apt doesn't refuse an
+index for being old; this will be revisited once the archive has real users.
+
 ## Running a build
 
 Actions > "build a stage" > "Run workflow", with the stage's name (for example

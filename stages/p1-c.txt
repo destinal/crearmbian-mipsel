@@ -1,11 +1,12 @@
 # Pass 1, stage C: Python packages (with trixie's python3), gobject-introspection,
 # and the rest that needs stage B.
 # Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+# Docs are built (no nodoc profile): too many packages fail to install without them.
 channel: p1
 suite: trixie
 base: bookworm
 backports: yes
-profiles: nocheck nodoc
+profiles: nocheck
 upgrade: dpkg dpkg-dev libdpkg-perl
 publish: no
 ---

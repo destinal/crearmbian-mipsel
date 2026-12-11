@@ -1,0 +1,3 @@
+# libjpeg-turbo: its Java bindings are off on mipsel anyway (JAVA_ARCHS in
+# debian/rules), and Java's Zero VM crashes under QEMU's user emulation.
+DROP_BUILD_DEPS="default-jdk"

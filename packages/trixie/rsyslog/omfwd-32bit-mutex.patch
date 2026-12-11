@@ -1,0 +1,11 @@
+--- a/tools/omfwd.c
++++ b/tools/omfwd.c
+@@ -475,7 +475,7 @@
+ 	/* We always have at least one target and port */
+ 	pData->nTargets = 1;
+ 	pData->nActiveTargets = 0;
+-	INIT_ATOMIC_HELPER_MUT64(pData->mut_nActiveTargets);
++	INIT_ATOMIC_HELPER_MUT(pData->mut_nActiveTargets);
+ 	pData->nPorts = 1;
+ 	pData->target_name = NULL;
+ 	if(cs.pszStrmDrvr != NULL)

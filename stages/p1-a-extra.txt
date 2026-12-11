@@ -1,0 +1,13 @@
+# Pass 1, after stage A: trixie Architecture: all packages that some of stage
+# A's sources turned out to need, although their Build-Depends are satisfied by
+# bookworm's versions (configure or debian/rules wants the newer one).
+#   xcb-proto >= 1.17 (libxcb's configure), gnulib's gnulib-dpkg.mk (libidn2)
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+publish: no
+---
+xcb-proto copy
+gnulib copy

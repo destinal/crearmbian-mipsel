@@ -1,0 +1,5 @@
+# rsyslog: omfwd.c sets up the 64-bit mutex helper for nActiveTargets, an int
+# that it otherwise handles with the 32-bit helpers. That only shows on
+# processors without 64-bit atomics (mipsel), where it doesn't compile.
+SUFFIX=+crearmbian1
+CHANGES="omfwd: use the 32-bit atomic helper mutex for nActiveTargets, so that it builds without 64-bit atomics (mipsel)."

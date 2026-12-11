@@ -2,11 +2,12 @@
 # -b, so that dpkg-dev and libdpkg-perl are ours too. dh-builtusing is the one
 # other trixie Architecture: all package that pass 1 needs from Debian.
 # Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+# Docs are built (no nodoc profile): too many packages fail to install without them.
 channel: p1
 suite: trixie
 base: bookworm
 backports: yes
-profiles: nocheck nodoc
+profiles: nocheck
 publish: no
 ---
 dpkg

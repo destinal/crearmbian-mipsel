@@ -1,0 +1,7 @@
+# systemd: on mipsel the build makes dmi_memory_id and its udev rule, which
+# debian/udev.install installs only on the architectures trixie has.
+SUFFIX=+crearmbian1
+CHANGES="udev: install dmi_memory_id and its rules on mipsel too, where the build makes them."
+# Changed, so its Architecture: all packages (systemd-dev and others) have to
+# be built here too, at the same version.
+INDEP=yes

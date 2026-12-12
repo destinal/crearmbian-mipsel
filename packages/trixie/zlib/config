@@ -1,0 +1,4 @@
+# zlib: only the o32 library that the images use; no n32 or n64 multilib
+# (like glibc). Our gcc-14 has no multilib, and bookworm's gcc-multilib needs
+# bookworm's gcc 12. The source is Debian's, unchanged.
+EXTRA_PROFILES="nobiarch"

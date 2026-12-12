@@ -1,4 +1,9 @@
-# Pass 2, stage B: what needs stage A's packages.
+# Pass 2, stage B: what needs stage A's packages, and stage A's failures
+# with their fixes.
+#   gnupg2: ImageMagick's PDF policy (ROOT_CMD); nghttp2: trixie's
+#   transitional libc-ares2 (build-package.sh); libxml2: python3-libxml2
+#   for python 3.13 (shadow's docs, stage C); zlib: no multilib (nobiarch)
+#   kmod, libpsl, p11-kit, raqm: python3-lxml for gtk-doc (stage A)
 #   gobject-introspection: glib2.0's introspection data (gir1.2-glib-2.0-dev)
 #   libnetaddr-ip-perl: libsocket6-perl built for perl 5.40
 #   python3-defaults: html2text 2.x, for its docs
@@ -13,6 +18,14 @@ pass: 2
 trixie_all: yes
 publish: no
 ---
+gnupg2
+zlib
+nghttp2
+libxml2
+kmod
+libpsl
+p11-kit
+raqm
 gobject-introspection
 libnetaddr-ip-perl
 python3-defaults

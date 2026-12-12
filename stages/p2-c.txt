@@ -2,6 +2,7 @@
 #   pycairo: cairo >= 1.18.4
 #   harfbuzz: cairo, and gobject-introspection with its introspection data
 #   nginx: libnetaddr-ip-perl built for perl 5.40 (through geoip-bin)
+#   shadow: python3-libxml2 for python 3.13 (its docs)
 channel: trixie
 suite: trixie
 base: bookworm
@@ -15,3 +16,4 @@ publish: no
 pycairo
 harfbuzz big
 nginx
+shadow

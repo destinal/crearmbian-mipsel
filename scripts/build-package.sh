@@ -230,6 +230,20 @@ if [ "$TRIXIE_ALL" = yes ] && [ -n "$LOCAL_REPO" ] && [[ " $UPGRADE " != *" perl
         done > "$root/etc/apt/preferences.d/crearmbian-perl"
     echo "== perl 5.36 (bookworm's): ours held back: $(sed -n 's/^Package: //p' "$root/etc/apt/preferences.d/crearmbian-perl" | paste -sd ' ' -)"
 fi
+if [ "$TRIXIE_ALL" = yes ] && [ -n "$LOCAL_REPO" ]; then
+    # Where one of our trixie libraries replaces a bookworm one under its new
+    # t64 name (libnettle8t64 provides libnettle8), apt would still pick
+    # bookworm's real package for a dependency on the old name, and link the
+    # build against it (and our apt 3.0 conflicts with some of them). So the
+    # old names are only ever satisfied by ours.
+    awk '/^Package:/ {p = $2}
+        /^Provides:/ {n = split(substr($0, 11), a, ","); for (i = 1; i <= n; i++) {
+            split(a[i], w, " "); if (p == w[1] "t64") print w[1] }}' "$LOCAL_REPO/Packages" |
+        sort -u | while read -r p; do
+            printf 'Package: %s\nPin: release o=Debian\nPin-Priority: -1\n\n' "$p"
+        done > "$root/etc/apt/preferences.d/crearmbian-t64"
+    echo "== bookworm libraries that ours replace under a t64 name: $(grep -c '^Package:' "$root/etc/apt/preferences.d/crearmbian-t64")"
+fi
 if [ "$TRIXIE_ALL" = yes ]; then
     # Some of trixie's Architecture: all packages need arch-specific trixie
     # packages that we don't build (texinfo needs texinfo-lib), and some

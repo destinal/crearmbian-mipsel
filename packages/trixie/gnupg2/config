@@ -1,0 +1,4 @@
+# gnupg2: its docs convert a figure to PDF with ImageMagick, and the security
+# policy of bookworm's ImageMagick (the only mipsel build there is; a
+# security update) forbids writing PDF. The build system's policy lets it.
+ROOT_CMD="sed -i '/domain=\"coder\".*PDF/d' /etc/ImageMagick-6/policy.xml"

@@ -32,7 +32,8 @@
 # to install from LOCAL_REPO first), CHANGES (changelog text) and STUBS
 # (packages that a build dependency names but the build doesn't use, and that
 # can't be installed here: empty stand-ins are installed in their place, in
-# the build system only).
+# the build system only), and ROOT_CMD (run as root in the build system once
+# the build dependencies are in, to adjust it; it doesn't touch the source).
 # packages/SUITE/PACKAGE/*.patch are applied to the source in name order.
 set -euo pipefail
 
@@ -53,7 +54,7 @@ export PASS
 
 here=$(dirname "$(realpath "$0")")
 pkgdir=$here/../packages/$suite/$package
-SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS="" UPGRADE_EXTRA="" STUBS=""
+SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS="" UPGRADE_EXTRA="" STUBS="" ROOT_CMD=""
 if [ -f "$pkgdir/config" ]; then
     # shellcheck source=/dev/null
     . "$pkgdir/config"
@@ -289,6 +290,10 @@ fi
 # --allow-downgrades: in pass 1 some of our trixie builds carry the same
 # version as bookworm's (jansson 2.14-2), and apt may want bookworm's back.
 builddep -y --allow-downgrades
+if [ -n "$ROOT_CMD" ]; then
+    echo "== adjusting the build system: $ROOT_CMD"
+    in_root bash -c "$ROOT_CMD"
+fi
 t_deps=$((t_deps + SECONDS - started))
 
 echo "== building $package $version with $JOBS jobs ($build_opt, profiles: $profiles)"

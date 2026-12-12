@@ -1,5 +1,8 @@
 # Pass 1, stage D: what needs cython3 3.x, libselinux 3.8 or gobject-introspection.
 # Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+# Deferred to pass 2, with nginx and libnetaddr-ip-perl: newt (its docs pull in
+# bookworm's texlive) and avahi (python3-gi and python3-dbus need a full glib,
+# pygobject and dbus-python first). Nothing in pass 1 builds against them.
 # Docs are built (no nodoc profile): too many packages fail to install without them.
 channel: p1
 suite: trixie
@@ -9,6 +12,10 @@ profiles: nocheck
 upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
 publish: no
 ---
+# from stage C: they need cython3 3.x (stage C2)
+libseccomp
+python-msgpack
+pyyaml
 dbus-fast
 harfbuzz big
 libsemanage

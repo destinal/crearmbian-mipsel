@@ -1,0 +1,3 @@
+# cython: its setup.py imports setuptools before its Build-Depends would
+# bring it in for an arch-only build, so install it first.
+PREP_PKGS="python3-setuptools"

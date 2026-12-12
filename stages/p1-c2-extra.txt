@@ -1,0 +1,10 @@
+# Pass 1, before stage C2: native-architecture (an Architecture: all package
+# from architecture-properties), which trixie's girepository-tools depends on.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+publish: no
+---
+architecture-properties copy

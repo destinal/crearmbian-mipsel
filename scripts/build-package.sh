@@ -182,7 +182,9 @@ if [ "$PROBE" = yes ]; then
     state=probed step=deps
     exit 0
 fi
-in_root bash -c "cd /build && apt-get -q -y --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src"
+# --allow-downgrades: in pass 1 some of our trixie builds carry the same
+# version as bookworm's (jansson 2.14-2), and apt may want bookworm's back.
+in_root bash -c "cd /build && apt-get -q -y --no-install-recommends --allow-downgrades ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src"
 t_deps=$((t_deps + SECONDS - started))
 
 echo "== building $package $version with $JOBS jobs ($build_opt, profiles: $profiles)"

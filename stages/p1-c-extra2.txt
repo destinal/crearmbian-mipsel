@@ -1,0 +1,64 @@
+# Pass 1, before stage C again: the rest of trixie's pure-Python packages that
+# stage C and D's builds need. Trixie's setuptools needs trixie's jaraco.* and
+# friends (with bookworm's, its distutils shim breaks), and the doc tools
+# (sphinx, docutils...) have to match python3 3.13 too. Worked out from the
+# Build-Depends of stages C and D (nocheck, with pass 1's dropped test deps).
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+publish: no
+---
+alabaster copy
+beautifulsoup4 copy
+chardet copy
+defusedxml copy
+furo copy
+importlib-resources copy
+jaraco.context copy
+jaraco.text copy
+jinja2 copy
+mako copy
+meson copy
+meson-python copy
+more-itertools copy
+objgraph copy
+olefile copy
+openstack-pkg-tools copy
+ply copy
+poetry-core copy
+pycparser copy
+pygments copy
+pyproject-metadata copy
+pytest copy
+python-autocommand copy
+python-babel copy
+python-build copy
+python-certifi copy
+python-colorlog copy
+python-distro copy
+python-docutils copy
+python-exceptiongroup copy
+python-idna copy
+python-imagesize copy
+python-importlib-metadata copy
+python-inflect copy
+python-iniconfig copy
+python-installer copy
+python-jaraco.functools copy
+python-markdown copy
+python-packaging copy
+python-pluggy copy
+python-pyelftools copy
+python-pyproject-hooks copy
+python-roman copy
+python-typeguard copy
+python-typing-extensions copy
+python-urllib3 copy
+python-zipp copy
+requests copy
+snowball copy
+soupsieve copy
+sphinx copy
+sphinx-basic-ng copy

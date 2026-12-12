@@ -6,11 +6,9 @@ suite: trixie
 base: bookworm
 backports: yes
 profiles: nocheck
-upgrade: dpkg dpkg-dev libdpkg-perl
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
 publish: no
 ---
-# from stage B: builds a Perl module, so it needs trixie's perl and libnetaddr-ip-perl (stage C)
-nginx
 dbus-fast
 harfbuzz big
 libsemanage

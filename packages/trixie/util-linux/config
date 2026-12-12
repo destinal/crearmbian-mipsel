@@ -2,5 +2,5 @@
 # and nologin don't come out, and the login package's install list wants them.
 # Pass 1 is a bootstrap and isn't published, so leave them out there only.
 if [ "${PASS:-1}" = 1 ]; then
-    PREP_CMD="sed -i '/^usr\/share\/man\/\*\/man1\/newgrp\.1\$/d; /^usr\/share\/man\/\*\/man8\/nologin\.8\$/d' debian/login.install"
+    PREP_CMD="sed -i '\\#usr/share/man/\\*/man1/newgrp\\.1\$#d; \\#usr/share/man/\\*/man8/nologin\\.8\$#d' debian/login.install"
 fi

@@ -1,0 +1,6 @@
+# device-tree-compiler: no docs in pass 1. Bookworm's texlive can't be
+# installed next to trixie's zlib1g, which Breaks the old texlive-binaries.
+if [ "${PASS:-1}" = 1 ]; then
+    EXTRA_PROFILES="nodoc"
+    DROP_BUILD_DEPS="texlive-base texlive-latex-base texlive-latex-extra texlive-latex-recommended texlive-fonts-recommended"
+fi

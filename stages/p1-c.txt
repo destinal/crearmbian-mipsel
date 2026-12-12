@@ -1,17 +1,19 @@
 # Pass 1, stage C: Python packages (with trixie's python3), gobject-introspection,
 # and the rest that needs stage B.
 # Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+# Our trixie apt (3.0) goes in first: trixie's girepository-tools depends on
+# native-architecture, which bookworm's apt doesn't know.
+# Deferred to pass 2 (nothing builds against them, and in a bookworm system
+# each needs more bookworm Perl XS modules rebuilt): nginx, libnetaddr-ip-perl.
 # Docs are built (no nodoc profile): too many packages fail to install without them.
 channel: p1
 suite: trixie
 base: bookworm
 backports: yes
 profiles: nocheck
-upgrade: dpkg dpkg-dev libdpkg-perl
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
 publish: no
 ---
-# not an image package: nginx's build needs it (via geoip-bin), built with perl 5.40
-libnetaddr-ip-perl
 # from stage B: built with bookworm's perl (its po4a needs bookworm's Perl XS modules)
 util-linux
 # not an image package: python3-gdbm and python3-tk for 3.13, which builds need

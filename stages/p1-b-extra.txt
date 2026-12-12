@@ -1,0 +1,12 @@
+# Pass 1, before stage B: trixie Architecture: all packages that stage B's
+# sources need in a newer version than bookworm's.
+#   po4a: util-linux's translated man pages (newgrp.1, nologin.8 went missing
+#         with bookworm's po4a 0.69)
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+publish: no
+---
+po4a copy

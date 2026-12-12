@@ -12,6 +12,7 @@ publish: no
 # from stage A: need trixie's systemd-dev and udev.pc (units and rules under /usr/lib)
 fuse3
 pcsc-lite
+util-linux
 # from stage A: its symbols file needed a fix for mipsel
 libjpeg-turbo
 gcc-defaults

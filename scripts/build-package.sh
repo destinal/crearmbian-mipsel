@@ -218,6 +218,18 @@ from_trixie() {
         v == c && / trixie(-updates|-security)?\/main all Packages$/ {f = 1}
         END {exit !f}'
 }
+if [ "$TRIXIE_ALL" = yes ] && [ -n "$LOCAL_REPO" ] && [[ " $UPGRADE " != *" perl-base "* ]]; then
+    # Perl: bookworm's 5.36, unless the config installs our 5.40 first
+    # (UPGRADE_EXTRA, for Perl XS modules and nginx). Our 5.40 would come in
+    # through our Perl XS modules (liblocale-gettext-perl for help2man...),
+    # and bookworm's XS modules (texinfo's, libxml-libxml-perl...) can't go
+    # with it. So ours that are perl 5.40 or need it stay out of the way.
+    awk '/^Package:/ {p = $2} /^Package: perl$/ || /^Source: perl( |$)/ || /perlapi-5\.40/ {print p}' "$LOCAL_REPO/Packages" |
+        sort -u | while read -r p; do
+            printf 'Package: %s\nPin: release o=crearmbian\nPin-Priority: 100\n\n' "$p"
+        done > "$root/etc/apt/preferences.d/crearmbian-perl"
+    echo "== perl 5.36 (bookworm's): ours held back: $(sed -n 's/^Package: //p' "$root/etc/apt/preferences.d/crearmbian-perl" | paste -sd ' ' -)"
+fi
 if [ "$TRIXIE_ALL" = yes ]; then
     # Some of trixie's Architecture: all packages need arch-specific trixie
     # packages that we don't build (texinfo needs texinfo-lib), and some
@@ -236,7 +248,7 @@ if [ "$TRIXIE_ALL" = yes ]; then
                 if ($0 ~ / but [^ ]+ is to be installed/) print b
             }' | sort -u | while read -r p; do
                 case " $demoted " in *" $p "*) continue ;; esac
-                [[ $p =~ ^[a-z0-9][a-z0-9+.-]+$ ]] && from_trixie "$p" && echo "$p"
+                if [[ $p =~ ^[a-z0-9][a-z0-9+.-]+$ ]] && from_trixie "$p"; then echo "$p"; fi
             done)
         [ -n "$new" ] || break
         for p in $new; do

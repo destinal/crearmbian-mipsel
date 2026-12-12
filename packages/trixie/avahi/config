@@ -1,0 +1,4 @@
+# avahi: without the GTK programs and libraries (Debian's pkg.avahi.nogui
+# profile). GTK 3 has no trixie build for mipsel, so they would be linked
+# against bookworm's GTK, which the archive doesn't carry.
+EXTRA_PROFILES="pkg.avahi.nogui"

@@ -1,0 +1,6 @@
+# openssh: without ssh-askpass-gnome (Debian's pkg.openssh.nognome profile).
+# GTK 3 has no trixie build for mipsel, so it would be linked against
+# bookworm's GTK, which the archive doesn't carry, and bookworm's GTK
+# development packages can't be installed next to our apt 3.0 (they bring in
+# bookworm's nettle-dev).
+EXTRA_PROFILES="pkg.openssh.nognome"

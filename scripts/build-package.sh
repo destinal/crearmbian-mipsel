@@ -24,7 +24,8 @@
 # packages too), OPTIONS and EXTRA_PROFILES (added to DEB_BUILD_OPTIONS and
 # the profiles), PREP_PKGS and PREP_CMD (installed, then run in the source tree
 # before the build dependencies are worked out), DROP_BUILD_DEPS (build
-# dependencies that the options make unnecessary) and CHANGES (changelog text).
+# dependencies that the options make unnecessary), UPGRADE_EXTRA (more packages
+# to install from LOCAL_REPO first) and CHANGES (changelog text).
 # packages/SUITE/PACKAGE/*.patch are applied to the source in name order.
 set -euo pipefail
 
@@ -43,11 +44,12 @@ MAINT="crearmbian mipsel builds <509630+destinal@users.noreply.github.com>"
 
 here=$(dirname "$(realpath "$0")")
 pkgdir=$here/../packages/$suite/$package
-SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS=""
+SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS="" UPGRADE_EXTRA=""
 if [ -f "$pkgdir/config" ]; then
     # shellcheck source=/dev/null
     . "$pkgdir/config"
 fi
+UPGRADE="$UPGRADE $UPGRADE_EXTRA"
 profiles="$PROFILES $EXTRA_PROFILES"
 profiles_csv=$(echo $profiles | tr ' ' ',')
 options="nocheck noautodbgsym parallel=$JOBS $OPTIONS"
@@ -119,7 +121,7 @@ fi
 cp /etc/resolv.conf "$root/etc/resolv.conf"
 in_root useradd --create-home --home-dir /build builder
 in_root apt-get -q update
-if [ -n "$UPGRADE" ]; then
+if [ -n "${UPGRADE// /}" ]; then
     # shellcheck disable=SC2086
     in_root apt-get -q -y --no-install-recommends install $UPGRADE
 fi

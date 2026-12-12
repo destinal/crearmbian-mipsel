@@ -1,0 +1,3 @@
+# libtext-charwidth-perl needs trixie's perl (5.40) to build, which apt won't swap in for
+# bookworm's Essential perl-base on its own.
+UPGRADE_EXTRA="perl perl-base perl-modules-5.40 libperl5.40"

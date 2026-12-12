@@ -7,9 +7,11 @@ suite: trixie
 base: bookworm
 backports: yes
 profiles: nocheck
-upgrade: dpkg dpkg-dev libdpkg-perl perl perl-base perl-modules-5.40 libperl5.40
+upgrade: dpkg dpkg-dev libdpkg-perl
 publish: no
 ---
+# not an image package: nginx's build needs it (via geoip-bin), built with perl 5.40
+libnetaddr-ip-perl
 apparmor big
 audit
 avahi

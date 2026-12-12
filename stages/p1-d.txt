@@ -1,6 +1,7 @@
 # Pass 1, stage D: what needs cython3 3.x, libselinux 3.8 or gobject-introspection.
 # Pass 1 is a bootstrap: it is built in bookworm and isn't published.
-# Deferred to pass 2, with nginx and libnetaddr-ip-perl: newt (its docs pull in
+# Deferred to pass 2, with nginx, libnetaddr-ip-perl and python-tornado (its
+# docs need sphinxcontrib-asyncio, copied below for pass 2): newt (its docs pull in
 # bookworm's texlive) and avahi (python3-gi and python3-dbus need a full glib,
 # pygobject and dbus-python first). Nothing in pass 1 builds against them.
 # Docs are built (no nodoc profile): too many packages fail to install without them.
@@ -20,3 +21,5 @@ dbus-fast
 harfbuzz big
 libsemanage
 numpy big
+# for python-tornado's docs in pass 2
+sphinxcontrib-asyncio copy

@@ -25,7 +25,8 @@ retry() {
     return 1
 }
 
-for r in "$results"/*/result.json; do
+# (with a single package, its files may sit straight in RESULTS)
+for r in $(find "$results" -name result.json | sort); do
     dir=$(dirname "$r")
     state=$(jq -r .state "$r")
     case $state in built|copied) ;; *) continue ;; esac

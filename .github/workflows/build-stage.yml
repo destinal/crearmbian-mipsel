@@ -145,7 +145,8 @@ jobs:
       - name: Repository
         run: |
           mkdir -p repo
-          for r in results/*/result.json; do
+          # (with a single package, its files land straight in results/)
+          find results -name result.json | while read -r r; do
             case $(jq -r .state "$r") in built|copied) cp "$(dirname "$r")"/*.deb repo/ ;; esac
           done
           rm -f repo/Packages repo/Packages.xz repo/Release

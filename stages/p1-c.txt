@@ -12,6 +12,8 @@ publish: no
 ---
 # not an image package: nginx's build needs it (via geoip-bin), built with perl 5.40
 libnetaddr-ip-perl
+# from stage B: built with bookworm's perl (its po4a needs bookworm's Perl XS modules)
+util-linux
 apparmor big
 audit
 avahi

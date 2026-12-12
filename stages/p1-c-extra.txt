@@ -1,0 +1,21 @@
+# Pass 1, before stage C: trixie's pure-Python build tools. With trixie's
+# python3 (3.13) in the repository, bookworm's versions can't be installed any
+# more: they need python3-distutils (gone after 3.11) or python3 << 3.12.
+# debputy and its pure-Python dependencies replace bookworm's dh-debputy, which
+# needs a compiled ruamel module built for 3.11.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+publish: no
+---
+dh-python copy
+setuptools copy
+setuptools-scm copy
+wheel copy
+python-pip copy
+debputy copy
+python-ruyaml copy
+colored copy
+python-debian copy

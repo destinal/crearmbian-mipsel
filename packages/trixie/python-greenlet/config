@@ -1,0 +1,2 @@
+# python-greenlet: psutil is only for its test suite; pass 1 leaves it out.
+if [ "${PASS:-1}" = 1 ]; then DROP_BUILD_DEPS="python3-psutil"; fi

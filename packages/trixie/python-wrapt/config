@@ -1,0 +1,5 @@
+# python-wrapt: no docs in pass 1 (Sphinx and its theme).
+if [ "${PASS:-1}" = 1 ]; then
+    EXTRA_PROFILES="nodoc"
+    DROP_BUILD_DEPS="python3-sphinx python3-sphinx-rtd-theme"
+fi

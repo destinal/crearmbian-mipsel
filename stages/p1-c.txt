@@ -14,6 +14,8 @@ publish: no
 libnetaddr-ip-perl
 # from stage B: built with bookworm's perl (its po4a needs bookworm's Perl XS modules)
 util-linux
+# not an image package: python3-gdbm and python3-tk for 3.13, which builds need
+python3-stdlib-extensions
 apparmor big
 audit
 avahi

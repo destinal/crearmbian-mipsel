@@ -1,3 +1,7 @@
-# libjpeg-turbo: its Java bindings are off on mipsel anyway (JAVA_ARCHS in
-# debian/rules), and Java's Zero VM crashes under QEMU's user emulation.
+# libjpeg-turbo: no Java bindings on mipsel (mipsel isn't in JAVA_ARCHS in
+# debian/rules), so no default-jdk, which would crash under QEMU anyway (Java's
+# Zero VM). The symbols file expects the Java symbols on every architecture but
+# hppa, hurd and powerpc; mipsel joins those.
+SUFFIX=+crearmbian1
 DROP_BUILD_DEPS="default-jdk"
+CHANGES="No Java bindings on mipsel, as debian/rules already says: drop default-jdk and the Java symbols from libturbojpeg0's symbols file on mipsel."

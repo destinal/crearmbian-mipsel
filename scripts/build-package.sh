@@ -286,7 +286,12 @@ if [ "$PROBE" = yes ]; then
     builddep -s 2>&1 | grep -c '^Inst' || true
     if ! builddep -s >/dev/null 2>&1; then
         echo "== probe: apt's 3.0 solver on the same question"
-        builddep -s --solver 3.0 2>&1 | grep -v '^Inst\|^Conf' | tail -n 40 || true
+        sim=$(builddep -s --solver 3.0 2>&1 || true)
+        echo "$sim" | grep -v '^Inst\|^Conf' | tail -n 40
+        for p in $(echo "$sim" | grep -o -E '[a-z0-9][a-z0-9+.-]+:mipsel|[a-z0-9][a-z0-9+.-]+:all' | sed 's/:.*//' | sort -u | head -n 12); do
+            in_root apt-cache policy "$p" | head -n 12
+            in_root apt-cache showpkg "$p" | sed -n '/^Reverse Depends:/,/^Dependencies:/p' | grep -i -E 'break|conflict' | head -n 8 || true
+        done
     fi
     state=probed step=deps
     exit 0

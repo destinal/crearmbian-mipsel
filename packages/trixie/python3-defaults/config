@@ -1,0 +1,3 @@
+# python3-defaults: its docs (the Python policy) need html2text 2.x, which
+# bookworm doesn't have. Pass 1 builds it without them.
+if [ "${PASS:-1}" = 1 ]; then EXTRA_PROFILES="nodoc"; fi

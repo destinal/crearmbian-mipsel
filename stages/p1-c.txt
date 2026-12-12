@@ -7,7 +7,7 @@ suite: trixie
 base: bookworm
 backports: yes
 profiles: nocheck
-upgrade: dpkg dpkg-dev libdpkg-perl
+upgrade: dpkg dpkg-dev libdpkg-perl perl perl-base perl-modules-5.40 libperl5.40
 publish: no
 ---
 apparmor big

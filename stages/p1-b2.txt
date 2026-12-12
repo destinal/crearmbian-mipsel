@@ -1,0 +1,18 @@
+# Pass 1, stage B again, now with trixie's perl in the build system (perl and
+# perl-base 5.40 from stage A): nginx builds a Perl module, and the two Perl XS
+# modules have to be built against perl 5.40. Plus stage B's other failures,
+# with their fixes (see packages/trixie/).
+# Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl perl perl-base perl-modules-5.40 libperl5.40
+publish: no
+---
+nginx
+liblocale-gettext-perl
+libtext-charwidth-perl
+util-linux
+python3-defaults

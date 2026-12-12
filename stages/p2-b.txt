@@ -2,6 +2,7 @@
 #   gobject-introspection: glib2.0's introspection data (gir1.2-glib-2.0-dev)
 #   libnetaddr-ip-perl: libsocket6-perl built for perl 5.40
 #   python3-defaults: html2text 2.x, for its docs
+#   systemd, cairo: python3-lxml for python 3.13 (systemd's docs, cairo's gtk-doc)
 channel: trixie
 suite: trixie
 base: bookworm
@@ -15,3 +16,5 @@ publish: no
 gobject-introspection
 libnetaddr-ip-perl
 python3-defaults
+systemd big
+cairo

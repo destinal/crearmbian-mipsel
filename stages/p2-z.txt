@@ -1,7 +1,7 @@
 # Pass 2, the publication: the 42 sources that the image needs only as
 # Debian's Architecture: all packages, copied byte for byte (checked against
 # Debian's signed indexes) so that the channel holds a whole system. Run with
-# publish_runs = pass 2's build runs (stages A to E): their newest good result
+# publish_runs = pass 2's build runs (stages A to F): their newest good result
 # of each package goes out with these, after the install test (and the
 # owner's approval of the release environment).
 # For three sources only the binaries the image uses are copied: linux

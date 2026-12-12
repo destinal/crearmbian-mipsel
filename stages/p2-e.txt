@@ -1,4 +1,4 @@
-# Pass 2, stage E: avahi, which needs python3-gi (stage C) and python3-dbus (stage D).
+# Pass 2, stage E: dbus-python, which build-depends on python3-gi (stage D).
 channel: trixie
 suite: trixie
 base: bookworm
@@ -9,4 +9,4 @@ pass: 2
 trixie_all: yes
 publish: no
 ---
-avahi
+dbus-python

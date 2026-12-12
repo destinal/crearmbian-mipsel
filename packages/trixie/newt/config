@@ -1,5 +1,6 @@
-# newt: no docs, in either pass. Their LaTeX needs texlive, and bookworm's
-# texlive-binaries (the only mipsel build there is) can't be installed next
-# to trixie's zlib1g, which Breaks it.
-EXTRA_PROFILES="nodoc"
-DROP_BUILD_DEPS="texlive-base texlive-latex-base texlive-latex-extra texlive-latex-recommended texlive-fonts-recommended"
+# newt: its build dependency docbook-utils (for the HTML tutorial) depends on
+# jadetex, which needs texlive; bookworm's texlive-binaries (the only mipsel
+# build there is) can't be installed next to trixie's zlib1g, which Breaks
+# it, and trixie's texlive has no mipsel build. docbook2html doesn't use
+# jadetex, so the build system gets an empty stand-in for it.
+STUBS="jadetex"

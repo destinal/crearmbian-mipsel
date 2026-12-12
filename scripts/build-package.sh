@@ -29,7 +29,10 @@
 # the profiles), PREP_PKGS and PREP_CMD (installed, then run in the source tree
 # before the build dependencies are worked out), DROP_BUILD_DEPS (build
 # dependencies that the options make unnecessary), UPGRADE_EXTRA (more packages
-# to install from LOCAL_REPO first) and CHANGES (changelog text).
+# to install from LOCAL_REPO first), CHANGES (changelog text) and STUBS
+# (packages that a build dependency names but the build doesn't use, and that
+# can't be installed here: empty stand-ins are installed in their place, in
+# the build system only).
 # packages/SUITE/PACKAGE/*.patch are applied to the source in name order.
 set -euo pipefail
 
@@ -50,7 +53,7 @@ export PASS
 
 here=$(dirname "$(realpath "$0")")
 pkgdir=$here/../packages/$suite/$package
-SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS="" UPGRADE_EXTRA=""
+SUFFIX="" INDEP=no OPTIONS="" EXTRA_PROFILES="" PREP_PKGS="" PREP_CMD="" CHANGES="" DROP_BUILD_DEPS="" UPGRADE_EXTRA="" STUBS=""
 if [ -f "$pkgdir/config" ]; then
     # shellcheck source=/dev/null
     . "$pkgdir/config"
@@ -88,6 +91,7 @@ as_builder() { in_root su builder -s /bin/bash -c "$1"; }
 system="Debian $BASE"
 [ -n "$LOCAL_REPO" ] && system="$system with crearmbian's own trixie packages"
 [ "$TRIXIE_ALL" = yes ] && system="$system and trixie's Architecture: all packages"
+demoted=""
 state=failed step=setup version="" t_setup=0 t_deps=0 t_build=0 started=$SECONDS
 record() {
     local debs=0 bytes=0 f
@@ -95,10 +99,10 @@ record() {
         [ -e "$f" ] || continue
         debs=$((debs + 1)); bytes=$((bytes + $(stat -c %s "$f")))
     done
-    printf '{"package":"%s","suite":"%s","version":"%s","arch":"%s","state":"%s","step":"%s","jobs":%d,"setup_s":%d,"deps_s":%d,"build_s":%d,"debs":%d,"bytes":%d,"patched":%s,"profiles":"%s","pass":%d,"system":"%s","commit":"%s"}\n' \
+    printf '{"package":"%s","suite":"%s","version":"%s","arch":"%s","state":"%s","step":"%s","jobs":%d,"setup_s":%d,"deps_s":%d,"build_s":%d,"debs":%d,"bytes":%d,"patched":%s,"profiles":"%s","pass":%d,"system":"%s","demoted":"%s","stubs":"%s","commit":"%s"}\n' \
         "$package" "$suite" "$version" "$ARCH" "$state" "$step" "$JOBS" \
         "$t_setup" "$t_deps" "$t_build" "$debs" "$bytes" "$([ -n "$SUFFIX" ] && echo true || echo false)" \
-        "$(echo $profiles)" "$PASS" "$system" "${GITHUB_SHA:-}" > "$out/result.json"
+        "$(echo $profiles)" "$PASS" "$system" "$(echo $demoted)" "$STUBS" "${GITHUB_SHA:-}" > "$out/result.json"
 }
 trap 'record; rm -rf --one-file-system "$work"' EXIT
 
@@ -194,22 +198,71 @@ fi
 target=()
 # (with TRIXIE_ALL, backports has its own pin, below trixie's)
 [ "$BACKPORTS" = yes ] && [ "$TRIXIE_ALL" != yes ] && target=(-t "$BASE-backports")
+for s in $STUBS; do
+    echo "== an empty stand-in for $s (named by a build dependency, not used by the build)"
+    mkdir -p "$work/stub-$s/DEBIAN"
+    printf 'Package: %s\nVersion: 0~crearmbian.stub\nArchitecture: all\nMaintainer: %s\nDescription: empty build-time stand-in for %s\n' \
+        "$s" "$MAINT" "$s" > "$work/stub-$s/DEBIAN/control"
+    dpkg-deb --root-owner-group -b "$work/stub-$s" "$root/tmp/stub-$s.deb" >/dev/null
+    in_root dpkg -i "/tmp/stub-$s.deb"
+    in_root apt-mark hold "$s"
+done
+builddep() {  # apt-get build-dep with the given extra options
+    in_root bash -c "cd /build && apt-get -q --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} $* build-dep ./src"
+}
+# Is $1's candidate one of trixie's Architecture: all packages?
+from_trixie() {
+    in_root apt-cache policy "$1" | awk '
+        /^  Candidate:/ {c = $2}
+        /^ (\*\*\*|   ) [^ ]+ [0-9-]+$/ {v = $(NF - 1)}
+        v == c && / trixie(-updates|-security)?\/main all Packages$/ {f = 1}
+        END {exit !f}'
+}
+if [ "$TRIXIE_ALL" = yes ]; then
+    # Some of trixie's Architecture: all packages need arch-specific trixie
+    # packages that we don't build (texinfo needs texinfo-lib), and some
+    # bookworm packages need their own version of an Architecture: all
+    # package (libgs10 needs libgs10-common of the same version). If apt
+    # can't install the build dependencies for such a reason, those packages
+    # come from bookworm instead: the trixie package that can't be installed,
+    # or the trixie package that a bookworm one can't use.
+    for round in 1 2 3 4 5 6; do
+        sim=$(builddep -s 2>&1) && break
+        new=$(echo "$sim" | awk '
+            /^ [^ ]+ : / {a = $1; sub(/^ [^ ]+ : /, "")}
+            /^ *(Depends|PreDepends|Pre-Depends|Breaks|Conflicts): / && a != "" {
+                sub(/^ +/, ""); b = $2
+                print a
+                if ($0 ~ / but [^ ]+ is to be installed/) print b
+            }' | sort -u | while read -r p; do
+                case " $demoted " in *" $p "*) continue ;; esac
+                [[ $p =~ ^[a-z0-9][a-z0-9+.-]+$ ]] && from_trixie "$p" && echo "$p"
+            done)
+        [ -n "$new" ] || break
+        for p in $new; do
+            echo "== $p: bookworm's, not trixie's (trixie's can't be used here)"
+            for n in trixie trixie-updates trixie-security; do
+                printf 'Package: %s\nPin: release n=%s\nPin-Priority: 100\n\n' "$p" "$n"
+            done >> "$root/etc/apt/preferences.d/trixie-all-not"
+            demoted="$demoted $p"
+        done
+    done
+fi
 if [ "$PROBE" = yes ]; then
     echo "== probe: the packages it would build"
     awk '/^Package:/ {p = $2} /^Architecture:/ {printf "%s (%s) ", p, $2}' "$root/build/src/debian/control"; echo
     echo "== probe: its build dependencies, as dpkg sees them now"
     in_root bash -c "cd /build/src && dpkg-checkbuilddeps ${arch_only[*]:+-B} -P '$profiles_csv'" || true
     echo "== probe: can apt install them?"
-    in_root bash -c "cd /build && apt-get -s -q --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src" |
-        grep -v '^Inst\|^Conf' || true
-    in_root bash -c "cd /build && apt-get -s -q --no-install-recommends ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src" |
-        grep -c '^Inst' || true
+    echo "bookworm's instead of trixie's:${demoted:- none}"
+    builddep -s 2>&1 | grep -v '^Inst\|^Conf' || true
+    builddep -s 2>&1 | grep -c '^Inst' || true
     state=probed step=deps
     exit 0
 fi
 # --allow-downgrades: in pass 1 some of our trixie builds carry the same
 # version as bookworm's (jansson 2.14-2), and apt may want bookworm's back.
-in_root bash -c "cd /build && apt-get -q -y --no-install-recommends --allow-downgrades ${arch_only[*]} -P '$profiles_csv' ${target[*]} build-dep ./src"
+builddep -y --allow-downgrades
 t_deps=$((t_deps + SECONDS - started))
 
 echo "== building $package $version with $JOBS jobs ($build_opt, profiles: $profiles)"

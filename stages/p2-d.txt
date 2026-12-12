@@ -1,4 +1,4 @@
-# Pass 2, stage D: dbus-python, which build-depends on python3-gi (stage C).
+# Pass 2, stage D: pygobject, which needs pycairo (stage C) and gobject-introspection (stage B).
 channel: trixie
 suite: trixie
 base: bookworm
@@ -9,4 +9,4 @@ pass: 2
 trixie_all: yes
 publish: no
 ---
-dbus-python
+pygobject

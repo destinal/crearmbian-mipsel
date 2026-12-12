@@ -6,9 +6,12 @@
 # Later stages, which need this one's packages:
 #   B: gobject-introspection (with glib2.0's GIR data from here),
 #      libnetaddr-ip-perl (libsocket6-perl from here), python3-defaults
-#      (html2text from here, for its docs)
-#   C: pygobject (needs pycairo from here), harfbuzz, nginx
-#   D: dbus-python (needs python3-gi)   E: avahi (python3-gi and python3-dbus)
+#      (html2text from here, for its docs), systemd and cairo (python3-lxml
+#      from here: systemd's docs, cairo's gtk-doc)
+#   C: pycairo (cairo >= 1.18.4), harfbuzz (cairo, gobject-introspection),
+#      nginx (libnetaddr-ip-perl, through geoip-bin)
+#   D: pygobject (pycairo)   E: dbus-python (python3-gi)
+#   F: avahi (python3-gi and python3-dbus)
 channel: trixie
 suite: trixie
 base: bookworm
@@ -22,7 +25,7 @@ publish: no
 # not in the image, but other builds need them for perl 5.40 and python3 3.13
 libsocket6-perl
 html2text
-pycairo
+lxml
 acl
 apparmor big
 apt
@@ -199,7 +202,6 @@ shadow
 slang2
 sqlite3
 sudo
-systemd big
 sysvinit
 tar
 tcp-wrappers

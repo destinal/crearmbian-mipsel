@@ -1,0 +1,14 @@
+# Pass 1, before stage C3: native-architecture again (p1-c2-extra's copy was
+# left out of the repository by a bug in collect, since fixed), and the Read
+# the Docs Sphinx theme, which python-tornado and python-wrapt's docs import
+# even in arch-only builds.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+publish: no
+---
+architecture-properties copy
+sphinx-rtd-theme copy
+sphinxcontrib-jquery copy

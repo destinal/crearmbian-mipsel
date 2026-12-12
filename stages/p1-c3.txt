@@ -1,0 +1,15 @@
+# Pass 1, stage C again: what still needed native-architecture or the Sphinx
+# theme. Pass 1 is a bootstrap: it is built in bookworm and isn't published.
+channel: p1
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+publish: no
+---
+gobject-introspection
+pillow big
+netplan.io
+python-tornado
+python-wrapt

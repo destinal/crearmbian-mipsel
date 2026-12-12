@@ -2,5 +2,5 @@
 # suite and docs use (twisted would pull in cryptography, which needs Rust).
 if [ "${PASS:-1}" = 1 ]; then
     EXTRA_PROFILES="nodoc"
-    DROP_BUILD_DEPS="python3-twisted python3-pycurl python3-sphinxcontrib-asyncio python3-sphinx-rtd-theme"
+    DROP_BUILD_DEPS="python3-twisted python3-pycurl python3-sphinxcontrib-asyncio"
 fi

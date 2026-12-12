@@ -249,18 +249,20 @@ if [ "$TRIXIE_ALL" = yes ]; then
     # Some of trixie's Architecture: all packages need arch-specific trixie
     # packages that we don't build (texinfo needs texinfo-lib), and some
     # bookworm packages need their own version of an Architecture: all
-    # package (libgs10 needs libgs10-common of the same version). If apt
+    # package (libgs10 needs libgs10-common of the same version), or get a
+    # trixie transitional package instead of a library (libc-ares-dev needs
+    # libc-ares2 1.18.1-3; trixie's libc-ares2 is an empty package that
+    # depends on libcares2). If apt
     # can't install the build dependencies for such a reason, those packages
-    # come from bookworm instead: the trixie package that can't be installed,
-    # or the trixie package that a bookworm one can't use.
+    # come from bookworm instead: any trixie Architecture: all package that
+    # apt names on either side of a dependency it can't satisfy.
     for round in 1 2 3 4 5 6; do
         sim=$(builddep -s 2>&1) && break
         new=$(echo "$sim" | awk '
             /^ [^ ]+ : / {a = $1; sub(/^ [^ ]+ : /, "")}
             /^ *(Depends|PreDepends|Pre-Depends|Breaks|Conflicts): / && a != "" {
                 sub(/^ +/, ""); b = $2
-                print a
-                if ($0 ~ / but [^ ]+ is to be installed/) print b
+                print a; print b
             }' | sort -u | while read -r p; do
                 case " $demoted " in *" $p "*) continue ;; esac
                 if [[ $p =~ ^[a-z0-9][a-z0-9+.-]+$ ]] && from_trixie "$p"; then echo "$p"; fi

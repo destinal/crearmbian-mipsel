@@ -42,7 +42,7 @@ for r in $(find "$results" -name result.json | sort); do
         files+=("$dir"/*.buildinfo "$dir"/*.changes)
         xz -k -9 "$dir/build.log"
         files+=("$dir/build.log.xz")
-        what="Rebuilt for mipsel from Debian's source package $pkg $ver ($suite), in an emulated Debian bookworm mipsel system, with the build profiles \`$(jq -r .profiles "$r")\`."
+        what="Rebuilt for mipsel from Debian's source package $pkg $ver ($suite), in an emulated mipsel system ($(jq -r '.system // "Debian bookworm"' "$r")), with the build profiles \`$(jq -r .profiles "$r")\`."
         if [ "$(jq -r .patched "$r")" = true ]; then
             what="$what The source was changed for crearmbian: see the .patch files and crearmbian-config."
         fi

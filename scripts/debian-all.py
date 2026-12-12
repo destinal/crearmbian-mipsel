@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies a source package's Architecture: all binaries from Debian, checked.
 
-    python3 -I scripts/debian-all.py SUITE SOURCE VERSION OUTDIR [--source]
+    python3 -I scripts/debian-all.py SUITE SOURCE VERSION OUTDIR [--source] [--only A,B]
 
 SUITE is trixie (with trixie-updates and trixie-security), bookworm or
 bookworm-security. VERSION is the source version, or "newest". Each InRelease
@@ -9,6 +9,8 @@ must carry a good signature from a key in Debian's archive keyring (checked
 with gpgv), and each file its hash from the signed index. Prints the version
 copied. Exits 1 if nothing matched and VERSION was "newest". With --source,
 the source package (.dsc and the files it names) goes to OUTDIR/source too.
+With --only, just the binary packages named (for example linux-libc-dev of
+linux); each of them must be there.
 """
 import hashlib
 import lzma
@@ -115,6 +117,11 @@ def main():
     global SUITE
     with_source = "--source" in sys.argv
     args = [a for a in sys.argv[1:] if a != "--source"]
+    wanted = set()
+    if "--only" in args:
+        i = args.index("--only")
+        wanted = {b for b in args[i + 1].split(",") if b}
+        del args[i:i + 2]
     suite, source, version, out = args[:4]
     SUITE = suite
     found = []  # (base, stanza, source version)
@@ -135,7 +142,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     seen = set()
     for base, s, v in found:
-        if v != version or s["Package"] in seen:
+        if v != version or s["Package"] in seen or (wanted and s["Package"] not in wanted):
             continue
         seen.add(s["Package"])
         data = fetch(f"{base}/{s['Filename']}")
@@ -144,6 +151,8 @@ def main():
         with open(os.path.join(out, os.path.basename(s["Filename"])), "wb") as f:
             f.write(data)
         print(f"copied {os.path.basename(s['Filename'])}", file=sys.stderr)
+    if wanted - seen:
+        sys.exit(f"not among {source} {version}'s Architecture: all packages: {' '.join(sorted(wanted - seen))}")
     if with_source:
         copy_source(source, version, os.path.join(out, "source"))
     print(version)

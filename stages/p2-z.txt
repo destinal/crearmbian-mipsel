@@ -1,0 +1,60 @@
+# Pass 2, the publication: the 42 sources that the image needs only as
+# Debian's Architecture: all packages, copied byte for byte (checked against
+# Debian's signed indexes) so that the channel holds a whole system. Run with
+# publish_runs = pass 2's build runs (stages A to E): their newest good result
+# of each package goes out with these, after the install test (and the
+# owner's approval of the release environment).
+# For three sources only the binaries the image uses are copied: linux
+# (linux-libc-dev, not its doc and source packages), sphinx (libjs-sphinxdoc)
+# and android-platform-tools (mkbootimg).
+channel: trixie
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+pass: 2
+trixie_all: yes
+publish: yes
+---
+adduser copy
+android-platform-tools copy only=mkbootimg
+ca-certificates copy
+debconf copy
+debian-archive-keyring copy
+dh-runit copy
+fake-hwclock copy
+jinja2 copy
+liberror-perl copy
+libtext-wrapi18n-perl copy
+linux copy only=linux-libc-dev
+linux-base copy
+lsb copy
+lsb-release-minimal copy
+media-types copy
+netbase copy
+node-jquery copy
+ply copy
+pyasn1 copy
+pycparser copy
+pyserial copy
+pyserial-asyncio copy
+python-can copy
+python-distro copy
+python-ifaddr copy
+python-importlib-metadata copy
+python-ldap3 copy
+python-libnacl copy
+python-packaging copy
+python-paho-mqtt copy
+python-periphery copy
+python-pip copy
+python-typing-extensions copy
+python-zeroconf copy
+python-zipp copy
+sensible-utils copy
+setuptools copy
+sphinx copy only=libjs-sphinxdoc
+tzdata copy
+ucf copy
+underscore copy
+wireless-regdb copy

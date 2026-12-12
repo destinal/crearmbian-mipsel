@@ -17,6 +17,10 @@
 #   UPGRADE     packages to install from LOCAL_REPO before anything else
 #   PROFILES    build profiles (nocheck nodoc)
 #   PROBE       yes: only show what would be built and what it needs
+#   PASS        1 or 2 (1); the per-package configs read it
+#   TRIXIE_ALL  yes: let the build system see trixie's Architecture: all
+#               packages too, preferred to bookworm's and bookworm-backports'
+#               but not to ours (no)
 #   ARCH (mipsel), JOBS (all cores), MIRROR, SECURITY_MIRROR
 #
 # packages/SUITE/PACKAGE/config, if there is one, may set SUFFIX (appended to the
@@ -33,13 +37,15 @@ if [ $# -ne 3 ]; then sed -n '5p' "$0" | cut -c3- >&2; exit 2; fi
 package=$1 suite=$2 out=$3
 ARCH=${ARCH:-mipsel} BASE=${BASE:-bookworm} JOBS=${JOBS:-$(nproc)}
 BACKPORTS=${BACKPORTS:-yes} PROFILES=${PROFILES:-nocheck nodoc} PROBE=${PROBE:-no}
-LOCAL_REPO=${LOCAL_REPO:-} UPGRADE=${UPGRADE:-}
+LOCAL_REPO=${LOCAL_REPO:-} UPGRADE=${UPGRADE:-} PASS=${PASS:-1} TRIXIE_ALL=${TRIXIE_ALL:-no}
 MIRROR=${MIRROR:-http://deb.debian.org/debian}
 SECURITY_MIRROR=${SECURITY_MIRROR:-http://security.debian.org/debian-security}
 MAINT="crearmbian mipsel builds <509630+destinal@users.noreply.github.com>"
 
 [[ $package =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || { echo "not a package name: $package" >&2; exit 2; }
 [[ $suite =~ ^(trixie|bookworm|bookworm-security)$ ]] || { echo "not a suite: $suite" >&2; exit 2; }
+[[ $PASS =~ ^[12]$ ]] || { echo "PASS is 1 or 2, not $PASS" >&2; exit 2; }
+export PASS
 [ "$(id -u)" = 0 ] || { echo "run this as root (it makes a chroot)" >&2; exit 2; }
 
 here=$(dirname "$(realpath "$0")")
@@ -79,6 +85,9 @@ in_root() {
 export PROFILES_IN=$profiles OPTIONS_IN=$options
 as_builder() { in_root su builder -s /bin/bash -c "$1"; }
 
+system="Debian $BASE"
+[ -n "$LOCAL_REPO" ] && system="$system with crearmbian's own trixie packages"
+[ "$TRIXIE_ALL" = yes ] && system="$system and trixie's Architecture: all packages"
 state=failed step=setup version="" t_setup=0 t_deps=0 t_build=0 started=$SECONDS
 record() {
     local debs=0 bytes=0 f
@@ -86,10 +95,10 @@ record() {
         [ -e "$f" ] || continue
         debs=$((debs + 1)); bytes=$((bytes + $(stat -c %s "$f")))
     done
-    printf '{"package":"%s","suite":"%s","version":"%s","arch":"%s","state":"%s","step":"%s","jobs":%d,"setup_s":%d,"deps_s":%d,"build_s":%d,"debs":%d,"bytes":%d,"patched":%s,"profiles":"%s","commit":"%s"}\n' \
+    printf '{"package":"%s","suite":"%s","version":"%s","arch":"%s","state":"%s","step":"%s","jobs":%d,"setup_s":%d,"deps_s":%d,"build_s":%d,"debs":%d,"bytes":%d,"patched":%s,"profiles":"%s","pass":%d,"system":"%s","commit":"%s"}\n' \
         "$package" "$suite" "$version" "$ARCH" "$state" "$step" "$JOBS" \
         "$t_setup" "$t_deps" "$t_build" "$debs" "$bytes" "$([ -n "$SUFFIX" ] && echo true || echo false)" \
-        "$(echo $profiles)" "${GITHUB_SHA:-}" > "$out/result.json"
+        "$(echo $profiles)" "$PASS" "$system" "${GITHUB_SHA:-}" > "$out/result.json"
 }
 trap 'record; rm -rf --one-file-system "$work"' EXIT
 
@@ -110,8 +119,23 @@ mmdebstrap --quiet --arch="$ARCH" --variant=buildd --components=main \
         bookworm) echo "deb-src $MIRROR bookworm main" ;;
         bookworm-security) echo "deb-src $SECURITY_MIRROR bookworm-security main" ;;
     esac
+    if [ "$TRIXIE_ALL" = yes ]; then
+        # trixie has no mipsel; arch=all makes apt read its binary-all lists
+        echo "deb [arch=all] $MIRROR trixie main"
+        echo "deb [arch=all] $MIRROR trixie-updates main"
+        echo "deb [arch=all] $SECURITY_MIRROR trixie-security main"
+    fi
     [ -n "$LOCAL_REPO" ] && echo "deb [trusted=yes] file:/srv/repo ./"
 } > "$root/etc/apt/sources.list"
+if [ "$TRIXIE_ALL" = yes ]; then
+    # ours (990) > trixie's all packages > bookworm-backports > bookworm (500)
+    for n in trixie trixie-updates trixie-security; do
+        printf 'Package: *\nPin: release n=%s\nPin-Priority: 700\n\n' "$n"
+    done > "$root/etc/apt/preferences.d/trixie-all"
+    if [ "$BACKPORTS" = yes ]; then
+        printf 'Package: *\nPin: release n=%s-backports\nPin-Priority: 600\n' "$BASE" > "$root/etc/apt/preferences.d/backports"
+    fi
+fi
 if [ -n "$LOCAL_REPO" ]; then
     mkdir -p "$root/srv/repo"
     cp -r "$LOCAL_REPO"/. "$root/srv/repo/"
@@ -168,7 +192,8 @@ if [ -n "$DROP_BUILD_DEPS" ]; then
     python3 -I "$here/drop-build-deps.py" "$root/build/src/debian/control" $DROP_BUILD_DEPS
 fi
 target=()
-[ "$BACKPORTS" = yes ] && target=(-t "$BASE-backports")
+# (with TRIXIE_ALL, backports has its own pin, below trixie's)
+[ "$BACKPORTS" = yes ] && [ "$TRIXIE_ALL" != yes ] && target=(-t "$BASE-backports")
 if [ "$PROBE" = yes ]; then
     echo "== probe: the packages it would build"
     awk '/^Package:/ {p = $2} /^Architecture:/ {printf "%s (%s) ", p, $2}' "$root/build/src/debian/control"; echo

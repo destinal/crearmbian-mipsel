@@ -8,6 +8,7 @@
     python3 -I scripts/aptindex.py index DIR SUITE PARTS...
         Merges stanza files into DIR/Packages and Packages.xz, keeping the
         newest version of each package and architecture, and writes DIR/Release.
+        At equal versions the later stanza wins: give the newer builds last.
 
 Needs dpkg-deb and dpkg (for version comparison).
 """
@@ -57,7 +58,7 @@ def cmd_index(d, suite, parts):
     for p in parts:
         for fields, block in parse(open(p, encoding="utf-8").read()):
             key = (fields["Package"], fields["Architecture"])
-            if key not in best or newer(fields["Version"], best[key][0]):
+            if key not in best or not newer(best[key][0], fields["Version"]):
                 best[key] = (fields["Version"], block)
     os.makedirs(d, exist_ok=True)
     text = "".join(best[k][1] + "\n\n" for k in sorted(best))

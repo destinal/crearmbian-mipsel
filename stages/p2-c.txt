@@ -1,0 +1,16 @@
+# Pass 2, stage C: what needs stage B's packages.
+#   pygobject, harfbuzz: gobject-introspection with its introspection data
+#   nginx: libnetaddr-ip-perl built for perl 5.40 (through geoip-bin)
+channel: trixie
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+pass: 2
+trixie_all: yes
+publish: no
+---
+pygobject
+harfbuzz big
+nginx

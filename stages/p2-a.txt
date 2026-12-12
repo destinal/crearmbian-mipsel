@@ -1,0 +1,217 @@
+# Pass 2, stage A: the 196 sources again (with python3-stdlib-extensions),
+# now in the final environment: every build sees pass 1's trixie packages
+# (the repository of run 48981889701 to start with) and trixie's own
+# Architecture: all packages, so pass 1's bootstrap workarounds are off
+# (pass: 2). This is the build that gets published (in the last stage).
+# Later stages, which need this one's packages:
+#   B: gobject-introspection (with glib2.0's GIR data from here),
+#      libnetaddr-ip-perl (libsocket6-perl from here), python3-defaults
+#      (html2text from here, for its docs)
+#   C: pygobject (needs pycairo from here), harfbuzz, nginx
+#   D: dbus-python (needs python3-gi)   E: avahi (python3-gi and python3-dbus)
+channel: trixie
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+pass: 2
+trixie_all: yes
+publish: no
+---
+# not in the image, but other builds need them for perl 5.40 and python3 3.13
+libsocket6-perl
+html2text
+pycairo
+acl
+apparmor big
+apt
+attr
+audit
+base-files
+base-passwd
+bash
+bc
+binutils big
+brotli
+bzip2
+cdebconf
+coreutils
+cpio
+cron
+curl
+cyrus-sasl2
+cython big
+dash
+db5.3 big
+dbus
+dbus-fast
+debianutils
+device-tree-compiler
+dialog
+diffutils
+dnsmasq
+dosfstools
+dpkg
+dracut
+e2fsprogs
+elfutils
+ethtool
+expat
+findutils
+fping
+freetype
+fribidi
+fuse3
+gawk
+gcc-14 big
+gcc-defaults
+gdbm
+git big
+glib2.0
+glibc big
+gmp
+gnupg2 big
+gnutls28
+graphite2
+grep
+gzip
+hostname
+htop
+initramfs-tools
+init-system-helpers
+iproute2
+iptables
+iputils
+isl
+iw
+jansson
+jbigkit
+kbd
+keyutils
+klibc
+kmod
+krb5
+lapack big
+lcms2
+lerc
+less
+libassuan
+libbpf
+libbsd
+libcap2
+libcap-ng
+libcbor
+libdaemon
+libdeflate
+libedit
+libestr
+libevent
+libfastjson
+libffi
+libfido2
+libgcrypt20
+libgpg-error
+libgpiod
+libidn2
+libimagequant
+libjpeg-turbo
+libksba
+liblocale-gettext-perl
+liblognorm
+libmd
+libmnl
+libnetfilter-conntrack
+libnfnetlink
+libnftnl
+libnl3
+libpng1.6
+libpsl
+libseccomp
+libselinux
+libsemanage
+libsepol
+libsigsegv
+libsodium
+libssh2
+libtasn1-6
+libtext-charwidth-perl
+libtirpc
+libunistring
+libusb-1.0
+libwebp
+libxau
+libxcb
+libxcrypt
+libxdmcp
+libyaml
+libzstd
+lmdb
+logrotate
+lsof
+lz4
+markupsafe
+mawk
+mmc-utils
+mpclib3
+mpfr4
+nano
+ncurses
+netplan.io
+nettle
+newt
+nftables
+nghttp2
+nghttp3
+ngtcp2
+npth
+numpy big
+openjpeg2
+openldap big
+openssh
+openssl big
+p11-kit
+pam
+pcre2
+pcsc-lite
+perl big
+pillow big
+popt
+procps
+psmisc
+py-lmdb
+python3.13 big
+python3-stdlib-extensions
+python-cffi
+python-greenlet
+python-msgpack
+python-tornado
+python-wrapt
+pyyaml
+raqm
+readline
+rpcsvc-proto
+rsync
+rsyslog
+rtmpdump
+sed
+shadow
+slang2
+sqlite3
+sudo
+systemd big
+sysvinit
+tar
+tcp-wrappers
+tiff
+u-boot big
+usbutils
+ustreamer
+util-linux
+wget
+wireguard
+wpa
+wtmpdb
+xxhash
+xz-utils
+zlib

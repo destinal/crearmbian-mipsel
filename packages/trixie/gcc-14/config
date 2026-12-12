@@ -1,9 +1,11 @@
 # gcc-14: no 64-bit time_t default on mipsel; C, C++ and Fortran only, no
 # n32/64 multilib, no sanitizers, no profile-guided or LTO build of the
-# compiler and no three-stage bootstrap. debian/control lists every language
-# for every architecture by design (the options below decide what gets built),
-# so the build dependencies of the languages left out are dropped.
+# compiler, no three-stage bootstrap, and no debug build of libstdc++
+# (libstdc++6-14-dbg: pass 1's build came within an hour of the 6-hour job
+# limit). debian/control lists every language for every architecture by
+# design (the options below decide what gets built), so the build
+# dependencies of the languages left out are dropped.
 SUFFIX=+crearmbian1
-OPTIONS="nolang=ada,d,go,m2,rust,objc,obj-c++,jit,biarch,nvptx,gcn,hppa64,asan,lsan,tsan,hwasan,ubsan,vtv nopgo nolto nostrap"
+OPTIONS="nolang=ada,d,go,m2,rust,objc,obj-c++,jit,biarch,nvptx,gcn,hppa64,asan,lsan,tsan,hwasan,ubsan,vtv,debug nopgo nolto nostrap"
 DROP_BUILD_DEPS="gnat-14 g++-14 gdc-14 cargo gnat-13 g++-13 g++-multilib libn32gcc-s1 lib64gcc-s1 libc6-dev-mips64 libc6-dev-mipsn32"
-CHANGES="Built for crearmbian mipsel: no 64-bit time_t default on mipsel; C, C++ and Fortran only, without multilib or sanitizers."
+CHANGES="Built for crearmbian mipsel: no 64-bit time_t default on mipsel; C, C++ and Fortran only, without multilib, sanitizers or the debug build of libstdc++."

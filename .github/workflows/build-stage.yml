@@ -2,7 +2,10 @@ name: build a stage
 # Builds the packages of one stage file (stages/NAME.txt) in parallel, each in
 # its own job, and gathers them into an apt repository (an artifact) for the
 # stages after it. Stages with "publish: yes" also go out as GitHub releases:
-# one per source package (its .deb files and its source), plus a signed index.
+# one per source package (its .deb files and its source), plus a signed index,
+# once the install test has passed and the owner has approved the release
+# environment. A publishing stage can take along the results of earlier runs
+# (publish_runs): pass 2 builds in several stages and publishes once.
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +18,20 @@ on:
       repo_run:
         description: "Run ID whose repository artifact has our earlier packages for this channel (empty: none)"
         default: ""
+      repo_from:
+        description: "The channel of that run's repository artifact, if not this stage's (pass 2 starts from p1)"
+        default: ""
+      probe:
+        description: "Only probe: show what each package would build and whether its build dependencies install"
+        type: boolean
+        default: false
+      publish_runs:
+        description: "Publishing stages: earlier runs whose results go out too (run IDs; the newest result of a package wins)"
+        default: ""
+      test_only:
+        description: "Publishing stages: run the install test, but don't publish"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +40,8 @@ permissions:
 env:
   STAGE: ${{ inputs.stage }}
   REPO_RUN: ${{ inputs.repo_run }}
+  REPO_FROM: ${{ inputs.repo_from }}
+  PUBLISH_RUNS: ${{ inputs.publish_runs }}
 
 jobs:
   plan:
@@ -36,6 +55,9 @@ jobs:
       profiles: ${{ steps.read.outputs.profiles }}
       upgrade: ${{ steps.read.outputs.upgrade }}
       publish: ${{ steps.read.outputs.publish }}
+      pass: ${{ steps.read.outputs.pass }}
+      trixie_all: ${{ steps.read.outputs.trixie_all }}
+      repo_name: ${{ steps.read.outputs.repo_name }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,7 +68,11 @@ jobs:
         run: |
           [[ $STAGE =~ ^[a-z0-9-]+$ ]] || { echo "not a stage name: $STAGE"; exit 1; }
           [[ -z $REPO_RUN || $REPO_RUN =~ ^[0-9]+$ ]] || { echo "not a run ID: $REPO_RUN"; exit 1; }
+          [[ -z $REPO_FROM || $REPO_FROM =~ ^[a-z0-9-]+$ ]] || { echo "not a channel: $REPO_FROM"; exit 1; }
+          [[ $PUBLISH_RUNS =~ ^[0-9,\ ]*$ ]] || { echo "not run IDs: $PUBLISH_RUNS"; exit 1; }
           python3 -I scripts/stage.py "stages/$STAGE.txt" "$ONLY" | tee -a "$GITHUB_OUTPUT"
+          channel=$(sed -n 's/^channel=//p' "$GITHUB_OUTPUT" | tail -n 1)
+          echo "repo_name=repo-${REPO_FROM:-$channel}" | tee -a "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -60,6 +86,10 @@ jobs:
     env:
       PKG: ${{ matrix.package }}
       MODE: ${{ matrix.mode }}
+      ONLY_BINS: ${{ matrix.only }}
+      PASS: ${{ needs.plan.outputs.pass }}
+      TRIXIE_ALL: ${{ needs.plan.outputs.trixie_all }}
+      PROBE: ${{ inputs.probe && 'yes' || 'no' }}
       CHANNEL: ${{ needs.plan.outputs.channel }}
       SUITE: ${{ needs.plan.outputs.suite }}
       BASE: ${{ needs.plan.outputs.base }}
@@ -86,7 +116,7 @@ jobs:
         if: env.REPO_RUN != '' && matrix.mode == 'build'
         uses: actions/download-artifact@v8
         with:
-          name: repo-${{ needs.plan.outputs.channel }}
+          name: ${{ needs.plan.outputs.repo_name }}
           path: localrepo
           run-id: ${{ inputs.repo_run }}
           github-token: ${{ github.token }}
@@ -99,10 +129,11 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" out
           exit $rc
       - name: Debian's Architecture-all packages
+        if: ${{ !inputs.probe }}
         run: |
           if [ "$MODE" = copy ]; then
             mkdir -p out
-            v=$(python3 -I scripts/debian-all.py "$SUITE" "$PKG" newest out --source)
+            v=$(python3 -I scripts/debian-all.py "$SUITE" "$PKG" newest out --source ${ONLY_BINS:+--only "$ONLY_BINS"})
             printf '{"package":"%s","suite":"%s","version":"%s","arch":"all","state":"copied","step":"finished","debs":%d}\n' \
               "$PKG" "$SUITE" "$v" "$(ls out/*.deb | wc -l)" > out/result.json
           elif [ "$(jq -r .patched out/result.json)" = true ]; then
@@ -122,7 +153,7 @@ jobs:
 
   collect:
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.probe }}
     runs-on: ubuntu-24.04
     env:
       CHANNEL: ${{ needs.plan.outputs.channel }}
@@ -134,7 +165,7 @@ jobs:
         if: env.REPO_RUN != ''
         uses: actions/download-artifact@v8
         with:
-          name: repo-${{ needs.plan.outputs.channel }}
+          name: ${{ needs.plan.outputs.repo_name }}
           path: repo
           run-id: ${{ inputs.repo_run }}
           github-token: ${{ github.token }}
@@ -144,14 +175,23 @@ jobs:
           path: results
       - name: Repository
         run: |
-          mkdir -p repo
+          mkdir -p repo new
           # (with a single package, its files land straight in results/)
           find results -name result.json | while read -r r; do
-            case $(jq -r .state "$r") in built|copied) cp "$(dirname "$r")"/*.deb repo/ ;; esac
+            case $(jq -r .state "$r") in built|copied) cp "$(dirname "$r")"/*.deb new/ ;; esac
           done
           rm -f repo/Packages repo/Packages.xz repo/Release
-          python3 -I scripts/aptindex.py stanzas "" stanzas.txt repo/*.deb
-          python3 -I scripts/aptindex.py index repo "$CHANNEL" stanzas.txt
+          # This run's packages win over the earlier ones, also at the same
+          # version (pass 2 rebuilds pass 1's versions): the earlier ones'
+          # stanzas first, this run's last, and at equal versions the later wins.
+          for f in new/*.deb; do [ -e "$f" ] && rm -f "repo/$(basename "$f")"; done
+          old=(repo/*.deb) fresh=(new/*.deb)
+          [ -e "${old[0]}" ] || old=()
+          [ -e "${fresh[0]}" ] || fresh=()
+          python3 -I scripts/aptindex.py stanzas "" old.txt "${old[@]}"
+          python3 -I scripts/aptindex.py stanzas "" new.txt "${fresh[@]}"
+          [ ${#fresh[@]} -eq 0 ] || mv "${fresh[@]}" repo/
+          python3 -I scripts/aptindex.py index repo "$CHANNEL" old.txt new.txt
           # drop the .deb files that newer versions replaced
           sed -n 's/^Filename: //p' repo/Packages | sort > keep.txt
           (cd repo && ls *.deb | sort | comm -23 - ../keep.txt | xargs -r rm -v)
@@ -164,13 +204,51 @@ jobs:
       - name: Summary
         run: python3 -I scripts/summary.py results | tee -a "$GITHUB_STEP_SUMMARY"
 
-  publish:
+  install-test:
+    # What a publication would hold (this run's results and publish_runs',
+    # the newest good result of each package) must install on its own.
     needs: [plan, build, collect]
     if: ${{ !cancelled() && needs.collect.result == 'success' && needs.plan.outputs.publish == 'yes' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*.list
+          find /etc/apt/sources.list.d -name '*.sources' ! -name 'ubuntu.sources' -exec sudo rm -f {} +
+          sudo apt-get -q update || { sleep 30; sudo apt-get -q update; }
+          sudo apt-get -q -y install mmdebstrap qemu-user-static binfmt-support debian-archive-keyring
+          sudo apt-get -q -y install dose-distcheck || echo "no dose-distcheck: that part of the test is skipped"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pkg-*
+          path: runs/${{ github.run_id }}
+      - name: What would be published
+        run: |
+          scripts/gather-results.sh results "$CHANNEL" runs "$GITHUB_RUN_ID" $PUBLISH_RUNS
+          { echo "## What a publication of $CHANNEL would hold"; cat results/manifest.md; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manifest
+          path: results/manifest.md
+      - name: Install test
+        run: sudo scripts/install-test.sh results tests/image-packages.txt
+
+  publish:
+    needs: [plan, build, collect, install-test]
+    if: ${{ !cancelled() && needs.install-test.result == 'success' && !inputs.test_only }}
     runs-on: ubuntu-24.04
     environment: release
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       CHANNEL: ${{ needs.plan.outputs.channel }}
@@ -182,7 +260,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: pkg-*
-          path: results
+          path: runs/${{ github.run_id }}
+      - name: The newest good result of each package
+        run: scripts/gather-results.sh results "$CHANNEL" runs "$GITHUB_RUN_ID" $PUBLISH_RUNS
       - name: One release per source package
         run: scripts/publish-sources.sh results "$CHANNEL"
       - name: Index

@@ -1,0 +1,12 @@
+# Pass 2, stage E: avahi, which needs python3-gi (stage C) and python3-dbus (stage D).
+channel: trixie
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+pass: 2
+trixie_all: yes
+publish: no
+---
+avahi

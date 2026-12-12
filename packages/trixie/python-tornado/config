@@ -1,6 +1,6 @@
-# python-tornado: in pass 1, leave out build dependencies that only its test
-# suite and docs use (twisted would pull in cryptography, which needs Rust).
-if [ "${PASS:-1}" = 1 ]; then
-    EXTRA_PROFILES="nodoc"
-    DROP_BUILD_DEPS="python3-twisted python3-pycurl"
-fi
+# python-tornado: leave out build dependencies that only its test suite uses
+# (the builds skip the tests): twisted would pull in cryptography, which
+# needs Rust, and neither has a mipsel build for python 3.13. Pass 1 also
+# skips the docs (Sphinx); pass 2 builds them.
+DROP_BUILD_DEPS="python3-twisted python3-pycurl"
+if [ "${PASS:-1}" = 1 ]; then EXTRA_PROFILES="nodoc"; fi

@@ -1,0 +1,17 @@
+# Pass 2, stage B: what needs stage A's packages.
+#   gobject-introspection: glib2.0's introspection data (gir1.2-glib-2.0-dev)
+#   libnetaddr-ip-perl: libsocket6-perl built for perl 5.40
+#   python3-defaults: html2text 2.x, for its docs
+channel: trixie
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+pass: 2
+trixie_all: yes
+publish: no
+---
+gobject-introspection
+libnetaddr-ip-perl
+python3-defaults

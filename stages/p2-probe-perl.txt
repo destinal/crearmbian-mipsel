@@ -1,0 +1,22 @@
+# A probe only (run with probe: true), not a build stage: would pass 2 work
+# with trixie's perl 5.40 and python3 3.13 installed up front, for every build?
+# Bookworm's Perl XS modules (texinfo's, XML::Parser for intltool, ...) are
+# built for perl 5.36, so this checks which builds would lose them.
+channel: trixie
+suite: trixie
+base: bookworm
+backports: yes
+profiles: nocheck
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0 perl perl-base perl-modules-5.40 libperl5.40 python3
+pass: 2
+trixie_all: yes
+publish: no
+---
+bash
+coreutils
+util-linux
+gnupg2
+glibc
+git
+systemd
+openssh

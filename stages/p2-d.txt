@@ -1,4 +1,6 @@
-# Pass 2, stage D: pygobject, which needs pycairo (stage C) and gobject-introspection (stage B).
+# Pass 2, stage D: pygobject, which needs pycairo (stage C) and gobject-introspection
+# (stage B); raqm, which needs harfbuzz (stage C): bookworm's libharfbuzz-dev
+# needs bookworm's GObject introspection data, which our glib2.0 replaces.
 channel: trixie
 suite: trixie
 base: bookworm
@@ -10,3 +12,4 @@ trixie_all: yes
 publish: no
 ---
 pygobject
+raqm

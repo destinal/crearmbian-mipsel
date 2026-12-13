@@ -1,15 +1,17 @@
-# Pass 2, stage D: pygobject, which needs pycairo (stage C) and gobject-introspection
-# (stage B); raqm, which needs harfbuzz (stage C): bookworm's libharfbuzz-dev
-# needs bookworm's GObject introspection data, which our glib2.0 replaces.
+# Pass 2, stage D: what needs stage C's packages.
+#   pygobject: pycairo (stage C), gobject-introspection (stage B)
+#   harfbuzz: rebuilt with its docs (gtk-doc: lxml from stage A)
+#   shadow: again, with our libffi8 (stage A's python3.13 needs it; debputy's ctypes)
 channel: trixie
 suite: trixie
 base: bookworm
 backports: yes
 profiles: nocheck
-upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0 libffi8
 pass: 2
 trixie_all: yes
 publish: no
 ---
 pygobject
-raqm
+harfbuzz big
+shadow

@@ -4,7 +4,7 @@ suite: trixie
 base: bookworm
 backports: yes
 profiles: nocheck
-upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0
+upgrade: dpkg dpkg-dev libdpkg-perl apt libapt-pkg7.0 libffi8
 pass: 2
 trixie_all: yes
 publish: no

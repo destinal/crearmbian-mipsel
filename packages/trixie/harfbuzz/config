@@ -1,5 +1,7 @@
-# harfbuzz: no API docs in the mipsel build, in either pass. gtk-doc needs
-# python3-lxml for python 3.13, which isn't built for mipsel; the docs are an
-# Architecture: all package (libharfbuzz-doc), which comes from Debian as it is.
-EXTRA_PROFILES="nodoc"
-DROP_BUILD_DEPS="gtk-doc-tools"
+# harfbuzz: pass 1 left out its API docs (gtk-doc needs python3-lxml for
+# python 3.13). Pass 2 has lxml (stage A), so it builds them; its meson
+# build needs gtk-doc even for the Architecture: any packages.
+if [ "${PASS:-1}" = 1 ]; then
+    EXTRA_PROFILES="nodoc"
+    DROP_BUILD_DEPS="gtk-doc-tools"
+fi

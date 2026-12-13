@@ -16,13 +16,19 @@ snapshot="$channel-$(date -u +%Y%m%d)"
 n=1 suffix=""
 while gh release view "$snapshot" >/dev/null 2>&1; do n=$((n + 1)); snapshot="$channel-$(date -u +%Y%m%d)-$n" suffix=" ($n)"; done
 
+# bookworm-security adds to Debian's own bookworm; trixie is a whole system
+case $channel in
+    trixie) where="as the system's only source (Debian has no trixie for mipsel; this channel holds the whole system)" ;;
+    *) where="next to Debian's own sources" ;;
+esac
+
 notes() {  # $1: the tag the notes are for
     cat <<NOTES
 The apt index of crearmbian's packages for mipsel, channel \`$channel\`. Signed with crearmbian's archive key (main key $fpr; its public half is attached as crearmbian-archive.asc and in keys/ of this repository). Earlier test releases of this repository were unsigned; the indexes from here on are signed.
 
 The packages themselves are in the releases named \`$channel-src-...\`. Not yet tested on a printer.
 
-To use it on a mipsel system, next to Debian's own sources:
+To use it on a mipsel system, $where:
 
     deb [signed-by=/usr/share/keyrings/crearmbian-archive.gpg] $url $1/
 

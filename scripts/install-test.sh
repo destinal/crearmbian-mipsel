@@ -23,7 +23,8 @@ trap cleanup EXIT
 mkdir -p "$repo"
 find "$results" -name '*.deb' -exec cp -t "$repo" {} +
 python3 -I "$here/aptindex.py" stanzas "" "$work/stanzas" "$repo"/*.deb
-python3 -I "$here/aptindex.py" index "$repo" install-test "$work/stanzas"
+# (named trixie: mmdebstrap picks the Essential packages of the suite it's given)
+python3 -I "$here/aptindex.py" index "$repo" trixie "$work/stanzas"
 python3 -I -m http.server 8765 --bind 127.0.0.1 --directory "$repo" >/dev/null 2>&1 &
 server=$!
 sleep 2
@@ -31,8 +32,9 @@ sleep 2
 if command -v dose-debcheck >/dev/null; then
     echo "== dose-debcheck: packages of the channel that can't be installed from it alone"
     dose-debcheck --deb-native-arch=mipsel --failures --explain "$repo/Packages" > "$work/dose.txt" 2>&1 || true
-    grep -E '^ *package:' "$work/dose.txt" | sed 's/^ *//' | sort -u | head -n 80 || true
-    echo "($(grep -c '^ *package:' "$work/dose.txt" || true) lines; the image's own packages are checked below)"
+    sed -n 's/^ *package: //p' "$work/dose.txt" | sort -u > "$results/uninstallable.txt"
+    echo "$(wc -l < "$results/uninstallable.txt") binary packages (the image's own are checked below):"
+    paste -sd ' ' "$results/uninstallable.txt" | fold -s -w 150
 fi
 
 pkgs=$(grep -v '^#' "$list" | grep . | paste -sd, -)

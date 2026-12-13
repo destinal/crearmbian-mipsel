@@ -240,6 +240,12 @@ jobs:
           path: results/manifest.md
       - name: Install test
         run: sudo scripts/install-test.sh results tests/image-packages.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: uninstallable
+          path: results/uninstallable.txt
+          if-no-files-found: ignore
 
   publish:
     needs: [plan, build, collect, install-test]
